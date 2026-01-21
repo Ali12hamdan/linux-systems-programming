@@ -1,0 +1,8 @@
+/build/
+.vscode/
+.idea/
+*.swp
+*~
+*.o
+__pycache__/
+*.img
