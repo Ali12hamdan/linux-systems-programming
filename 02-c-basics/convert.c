@@ -1,50 +1,48 @@
+#include <limits.h>
 #include <stdio.h>
+#include <string.h>
 
-void convert(long long num, int s, int t) {
-    if (s < 2 || s > 10 || t < 2 || t > 10) {
-        printf("Cannot convert!\n");
-        return;
+#include "number.h"
+
+static int convert(const char *digits, int source, int target) {
+    long long value = 0;
+    if (!*digits) {
+        return 1;
     }
-
-    long long deci = 0;
-    long long multiplier = 1;
-    while (num > 0) {
-        int digit = num % 10;
-        if (digit >= s) {
-            printf("Cannot convert!\n");
-            return;
+    for (; *digits; ++digits) {
+        int digit = *digits - '0';
+        if (digit < 0 || digit >= source || value > (LLONG_MAX - digit) / source) {
+            return 1;
         }
-        deci += digit * multiplier;
-        multiplier *= s;
-        num /= 10;
+        value = value * source + digit;
     }
 
-    long long converted = 0;
-    long long placeValue = 1;
-    while (deci > 0) {
-        int remainder = deci % t;
-        converted += remainder * placeValue;
-        placeValue *= 10;
-        deci /= t;
-    }
-
-    printf("%lld\n", converted);
+    // The target representation can be much longer than a decimal long long.
+    char result[sizeof(value) * CHAR_BIT + 1];
+    size_t pos = sizeof(result) - 1;
+    result[pos] = '\0';
+    do {
+        result[--pos] = '0' + value % target;
+        value /= target;
+    } while (value);
+    puts(result + pos);
+    return 0;
 }
 
-int main() {
-    long long num;
-    int sourceBase, targetBase;
-
-    printf("Enter a number: ");
-    scanf("%lld", &num);
-
-    printf("Enter origin base (2-10): ");
-    scanf("%d", &sourceBase);
-
-    printf("Enter wanted base (2-10): ");
-    scanf("%d", &targetBase);
-
-    convert(num, sourceBase, targetBase);
-
-    return 0;
+int main(int argc, char **argv) {
+    char digits[128], source[32], target[32];
+    if (argc == 1 && scanf("%127s %31s %31s", digits, source, target) == 3) {
+        if (!convert(digits, number(source, 2, 10), number(target, 2, 10))) {
+            return 0;
+        }
+    } else if (argc == 4) {
+        if (!convert(argv[1], number(argv[2], 2, 10), number(argv[3], 2, 10))) {
+            return 0;
+        }
+    } else {
+        fputs("Usage: convert NUMBER FROM_BASE TO_BASE\n", stderr);
+        return 1;
+    }
+    fputs("Cannot convert!\n", stderr);
+    return 1;
 }

@@ -2,113 +2,86 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define MAX_PATH 2048
-#define MAX_FILENAME 63
-#define MAX_FILE_SIZE 1024
-#define MAX_FILES 256
-#define MAX_DIRECTORIES 256
-
 typedef struct File {
-    int id;
-    char name[MAX_FILENAME];
-    int size;
-    char data[MAX_FILE_SIZE];
-    struct Directory* directory;
+    unsigned id;
+    char name[64];
+    size_t size;
+    char data[1024];
+    struct Directory *directory;
 } File;
 
 typedef struct Directory {
-    char name[MAX_FILENAME];
-    File *files[MAX_FILES];
-    struct Directory* directories[MAX_DIRECTORIES];
-    unsigned char nf;
-    unsigned char nd;
-    char path[MAX_PATH];
+    char name[64];
+    File *files[255];
+    struct Directory *directories[255];
+    unsigned char nf, nd;
+    char path[2048];
 } Directory;
 
-void overwrite_to_file(struct File* file, const char* str) {
-    strcpy(file->data, str);
-    file->size = strlen(str);
+static void append_to_file(File *file, const char *str) {
+    size_t length = strlen(str);
+    if (length >= sizeof(file->data) - file->size) {
+        fputs("File too large\n", stderr);
+        exit(EXIT_FAILURE);
+    }
+    memcpy(file->data + file->size, str, length + 1);
+    file->size += length;
 }
 
-void append_to_file(struct File* file, const char* str) {
-    strcat(file->data, str);
-    file->size += strlen(str);
+static void overwrite_to_file(File *file, const char *str) {
+    file->size = 0;
+    append_to_file(file, str);
 }
 
-void printp_file(struct File* file) {
-    printf("%s/%s\n", file->directory->path, file->name);
-}
-
-void add_file(struct File* file, struct Directory* dir) {
-    dir->files[dir->nf] = file;
-    dir->nf++;
+static void add_file(File *file, Directory *dir) {
+    if (dir->nf == 255) {
+        fputs("Too many files\n", stderr);
+        exit(EXIT_FAILURE);
+    }
+    dir->files[dir->nf++] = file;
     file->directory = dir;
 }
 
-void add_dir(struct Directory* dir1, struct Directory* dir2) {
-    if (dir1 && dir2) {
-        dir2->directories[dir2->nd] = dir1;
-        dir2->nd++;
-        char tempPath[MAX_PATH];
-        if (strcmp(dir2->path, "/")) {
-            strcpy(tempPath, dir2->path);
-            strcat(tempPath, "/");
-            strcat(tempPath, dir1->name);
-            strcpy(dir1->path, tempPath);
-        } else {
-            strcpy(tempPath, "/");
-            strcat(tempPath, dir1->name);
-            strcpy(dir1->path, tempPath);
-        }
+static const char *separator(const Directory *dir) {
+    return strcmp(dir->path, "/") == 0 ? "" : "/";
+}
+
+static void add_dir(Directory *child, Directory *parent) {
+    int length = snprintf(child->path, sizeof(child->path), "%s%s%s",
+                          parent->path, separator(parent), child->name);
+    if (parent->nd == 255 || length < 0 || (size_t)length >= sizeof(child->path)) {
+        fputs("Directory limit exceeded\n", stderr);
+        exit(EXIT_FAILURE);
+    }
+    parent->directories[parent->nd++] = child;
+}
+
+static void list(const Directory *dir) {
+    for (int i = 0; i < dir->nf; ++i) {
+        const File *file = dir->files[i];
+        printf("%s%s%s (%zu bytes)\n", file->directory->path, separator(dir),
+               file->name, file->size);
+    }
+    for (int i = 0; i < dir->nd; ++i) {
+        list(dir->directories[i]);
     }
 }
 
-int main() {
-    Directory root;
-    strcpy(root.name, "/");
-    root.nf = 0;
-    root.nd = 0;
-    strcpy(root.path, "/");
-
-    Directory home;
-    strcpy(home.name, "home");
+int main(void) {
+    Directory root = {.name = "/", .path = "/"}, home = {.name = "home"}, bin = {.name = "bin"};
     add_dir(&home, &root);
-
-    Directory bin;
-    strcpy(bin.name, "bin");
     add_dir(&bin, &root);
 
-    File bash;
-    bash.id = 1;
-    strcpy(bash.name, "bash");
-
-    File ex3_1;
-    ex3_1.id = 2;
-    strcpy(ex3_1.name, "ex3_1.c");
-
-    File ex3_2;
-    ex3_2.id = 3;
-    strcpy(ex3_2.name, "ex3_2.c");
-
-    overwrite_to_file(&ex3_1, "int printf(const char * format, ...);");
-    add_file(&ex3_1, &home);
-
-    
-    overwrite_to_file(&ex3_2, "//This is a comment in C language");
-    add_file(&ex3_2, &home);
-
+    File bash = {.id = 1, .name = "bash"};
+    File first = {.id = 2, .name = "ex3_1.c"};
+    File second = {.id = 3, .name = "ex3_2.c"};
+    overwrite_to_file(&first, "int printf(const char *format, ...);\n");
+    overwrite_to_file(&second, "// This is a comment in C");
     overwrite_to_file(&bash, "Bourne Again Shell!!");
+    add_file(&first, &home);
+    add_file(&second, &home);
     add_file(&bash, &bin);
-
-    
-    
-
-    append_to_file(&ex3_1, "int main(){printf(\"Hello World!\");}");
-
-    printf("Path of all files:\n");
-    printp_file(&bash);
-    printp_file(&ex3_1);
-    printp_file(&ex3_2);
-
+    append_to_file(&first, "int main(void) { printf(\"Hello World!\"); }");
+    list(&root);
     return 0;
 }

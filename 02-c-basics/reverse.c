@@ -1,38 +1,20 @@
 #include <stdio.h>
-#include <string.h>
 
-int main() {
-    char Instr[257];
-    char character;
-    int len = 0;
-
-    printf("Enter a string with '.' ");
-
-    while (1) {
-        character = getchar();
-
-        if (character == '\n') {
-            break;
+int main(void) {
+    char text[256];
+    size_t len = 0;
+    int ch;
+    while ((ch = getchar()) != EOF && ch != '.' && ch != '\n') {
+        if (len == sizeof(text)) {
+            fputs("Input exceeds 256 bytes\n", stderr);
+            return 1;
         }
-
-        if (character == '.') {
-            break;
-        }
-
-        if (len < 256) {
-            Instr[len] = character;
-            len++;
-        }
+        text[len++] = (char)ch;
     }
-
-    Instr[len] = '\0';
-    printf("In: \"%s\"\n", Instr);
-
-    printf("Out: \"");
-    for (int i = len - 1; i >= 0; i--) {
-        printf("%c", Instr[i]);
+    putchar('"');
+    while (len > 0) {
+        putchar(text[--len]);
     }
-    printf("\"\n");
-
+    puts("\"");
     return 0;
 }

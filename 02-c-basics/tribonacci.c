@@ -16,7 +16,7 @@ int tribonacci(int n) {
     return c;
 }
 
-int main() {
+int main(void) {
     int n1 = 4;
     int n2 = 36;
 

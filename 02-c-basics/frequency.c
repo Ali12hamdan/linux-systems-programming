@@ -1,58 +1,39 @@
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
-#include <ctype.h> 
 
-void printt(char str[],int counted[]){
-
-    for(int i = 0; ;i++){
-        if(str[i]=='\0')
-        break;
-         char c = str[i];
-        printf("%c:%d, ", c, counted[c - 'a']);
-        
+static int count(const char *text, int ch) {
+    int total = 0;
+    for (; *text; ++text) {
+        total += tolower((unsigned char)*text) == ch;
     }
+    return total;
 }
 
-int count( char str[], char c) {
-    int count = 0;
-    int len = strlen(str);
-
-    c = tolower(c);
-
-    for (int i = 0; i < len; i++) {
-        if (tolower(str[i]) == c) {
-            count++;
-        }
+static void count_all(const char *text) {
+    for (size_t i = 0; text[i]; ++i) {
+        int ch = tolower((unsigned char)text[i]);
+        printf("%s%c:%d", i ? ", " : "", ch, count(text, ch));
     }
-
-    return count;
+    putchar('\n');
 }
 
-void countAll(char str[]) {
-    int len = strlen(str);
-    int counted[30]={0};
-
-    for (int i = 0; i < len; i++) {
-        char c = str[i];
-
-        c = tolower(c);
-        counted[c - 'a'] = count(str,c);
-
-        
+int main(int argc, char **argv) {
+    char line[258];
+    const char *text;
+    if (argc == 2) {
+        text = argv[1];
+    } else if (argc == 1 && fgets(line, sizeof(line), stdin)) {
+        line[strcspn(line, "\n")] = '\0';
+        text = line;
+    } else {
+        fputs("Usage: frequency STRING\n", stderr);
+        return 1;
     }
-    printt(str, counted);
-
-    printf("\n");
-}
-
-int main() {
-   
-
-     char inputString[256];
-     scanf("%s", inputString);
-
-    printf("Input: %s\n", inputString);
-    countAll(inputString);
-
+    if (strlen(text) > 256) {
+        fputs("Input exceeds 256 bytes\n", stderr);
+        return 1;
+    }
+    count_all(text);
     return 0;
 }

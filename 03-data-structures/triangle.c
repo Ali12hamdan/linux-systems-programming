@@ -16,7 +16,7 @@ double area(struct Point A, struct Point B, struct Point C) {
     return 0.5 * fabs(A.x * B.y - A.y * B.x + B.x * C.y - B.y * C.x + C.x * A.y - C.y * A.x);
 }
 
-int main() {
+int main(void) {
     struct Point A = {2.5, 6};
     struct Point B = {1, 2.2};
     struct Point C = {10, 6};
