@@ -1,69 +1,74 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
-int u[120],v[120];
-    
+#include "number.h"
 
-int calculateDot(int left, int right){
+enum { LENGTH = 120 };
+static int u[LENGTH], v[LENGTH];
 
-	if(right<left)return -1;
-	
-	int re=0;
-	for (int i=left;i<right;i++){
-		re +=u[i] * v[i];
-	}
-	return re;
-}
-void fillArrayU(int size){
-	for(int i=0;i<120;i++)
-	{
-		u[i]=rand()%size;
-	}	
+static int dot(int left, int right) {
+    int result = 0;
+    for (int i = left; i < right; ++i) {
+        result += u[i] * v[i];
+    }
+    return result;
 }
 
-void fillArrayV(int size){
-	for(int i=0;i<120;i++)
-	{
-		v[i]=rand()%size;
-	}	
-}
-
-int main(void){
-    FILE *file=fopen("temp.txt","w");
-    fillArrayU(100);fillArrayV(100);
+int main(int argc, char **argv) {
+    char input[32];
     int n;
-    fprintf(stdout,"enter n");
-    scanf("%d",&n);
-    pid_t mainID = getpid();
-    if(n<=0){exit(0);}
-    if (120%n!=0){
-    exit(0);}
-    for (int i=0;i<n;i++){
-        if (getpid()==mainID)
-        {
-            fork();
-            if(getpid()==mainID)continue;
-            int start = i*(120/n);
-            int end = start+ (120/n);
-            fprintf(file,"%d\n",calculateDot(start, end));
-            fclose(file);
-            return EXIT_SUCCESS;
-        }
+    if (argc == 2) {
+        n = number(argv[1], 1, LENGTH);
+    } else if (argc == 1 && scanf("%31s", input) == 1) {
+        n = number(input, 1, LENGTH);
+    } else {
+        fputs("Usage: dot_product WORKERS\n", stderr);
+        return 1;
     }
-    wait(NULL);
-    fclose(file);
-    
-    file=fopen("temp.txt","r");
-    int ans=0;
-    for (int i=0;i<n;i++){
-        int aw;
-        fscanf(file,"%d",&aw);
-        ans+=aw;
-    }
-    fprintf(stdout,"%d",ans);
-    fclose(file);
-	return EXIT_SUCCESS;
 
+    srand(1);
+    for (int i = 0; i < LENGTH; ++i) {
+        u[i] = rand() % 100;
+        v[i] = rand() % 100;
+    }
+    FILE *results = tmpfile();
+    if (!results) {
+        perror("tmpfile");
+        return 1;
+    }
+
+    int started = 0;
+    for (int i = 0; i < n; ++i) {
+        pid_t pid = fork();
+        if (pid < 0) {
+            perror("fork");
+            break;
+        }
+        if (pid == 0) {
+            // Adjacent boundaries match even when n does not divide LENGTH.
+            int part = dot(i * LENGTH / n, (i + 1) * LENGTH / n);
+            ssize_t bytes = pwrite(fileno(results), &part, sizeof(part), i * sizeof(part));
+            _exit(bytes == sizeof(part) ? 0 : 1);
+        }
+        ++started;
+    }
+
+    int failed = started != n;
+    for (int i = 0; i < started; ++i) {
+        int status;
+        if (wait(&status) < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) failed = 1;
+    }
+    int parts[LENGTH];
+    if (failed || fread(parts, sizeof(int), n, results) != (size_t)n) {
+        fputs("Incomplete worker results\n", stderr);
+        fclose(results);
+        return 1;
+    }
+    fclose(results);
+    int total = 0;
+    for (int i = 0; i < n; ++i) total += parts[i];
+    printf("Dot product: %d\n", total);
+    return 0;
 }

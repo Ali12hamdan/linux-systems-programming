@@ -3,6 +3,7 @@ CFLAGS ?= -O2 -g
 CPPFLAGS += -Iinclude -D_GNU_SOURCE
 WARNINGS = -std=c17 -Wall -Wextra -Wpedantic
 PROGRAMS = hello limits reverse convert frequency tribonacci cells triangle directory aggregate
+PROGRAMS += siblings dot_product fork_tree shell
 VPATH = $(wildcard [0-9][0-9]-*)
 BINS = $(addprefix build/,$(PROGRAMS))
 

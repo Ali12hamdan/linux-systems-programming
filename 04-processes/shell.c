@@ -1,67 +1,57 @@
+#include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
-#include <sys/types.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
-#define MAX_COMMAND_LENGTH 100
-#define MAX_ARGS 10
+#define MAX_ARGS 64
 
-int main() {
-    char command[MAX_COMMAND_LENGTH];
-
-    while (1) {
-        printf("Enter a command (or 'exit' to quit): ");
-        fgets(command, sizeof(command), stdin);
-
-        size_t len = strlen(command);
-        if (len > 0 && command[len - 1] == '\n') {
-            command[len - 1] = '\0';
+int main(void) {
+    char *line = NULL;
+    size_t capacity = 0;
+    for (;;) {
+        while (waitpid(-1, NULL, WNOHANG) > 0) {}
+        if (isatty(STDIN_FILENO)) {
+            fputs("mini> ", stdout);
+            fflush(stdout);
         }
+        if (getline(&line, &capacity, stdin) < 0) break;
 
-        if (strcmp(command, "exit") == 0) {
-            break;
+        char *args[MAX_ARGS + 1];
+        size_t count = 0;
+        char *word = strtok(line, " \t\n");
+        while (word && count < MAX_ARGS) {
+            args[count++] = word;
+            word = strtok(NULL, " \t\n");
         }
-
-        pid_t child_pid = fork();
-
-        if (child_pid == -1) {
+        if (word) {
+            fputs("Too many arguments\n", stderr);
+            continue;
+        }
+        if (!count) continue;
+        if (!strcmp(args[0], "exit")) break;
+        args[count] = NULL;
+        bool background = !strcmp(args[0], "bg");
+        if (background && count == 1) {
+            fputs("Usage: bg COMMAND [ARG ...]\n", stderr);
+            continue;
+        }
+        char **command = args + background;
+        pid_t pid = fork();
+        if (pid == -1) {
             perror("fork");
-            exit(EXIT_FAILURE);
-        } else if (child_pid == 0) {
-            char *args[MAX_ARGS];
-            int arg_count = 0;
-
-            char *token = strtok(command, " ");
-            while (token != NULL && arg_count < MAX_ARGS - 1) {
-                args[arg_count] = token;
-                token = strtok(NULL, " ");
-                arg_count++;
-            }
-            args[arg_count] = NULL;
-
-            int run_in_background = 0;
-            if (arg_count > 0 && strcmp(args[arg_count - 1], "&") == 0) {
-                run_in_background = 1;
-                args[arg_count - 1] = NULL;
-            }
-
-            if (run_in_background) {
-                execvp(args[0], args);
-                //sleep(5);
-                perror("execvp"); 
-                exit(EXIT_FAILURE);
-            } else {
-                execvp(args[0], args);
-                                //sleep(5);
-
-                perror("execvp"); 
-                exit(EXIT_FAILURE);
-            }
-            wait(NULL);
+        } else if (pid == 0) {
+            if (background && !freopen("/dev/null", "r", stdin)) _exit(1);
+            execvp(command[0], command);
+            perror(command[0]);
+            _exit(127);
+        } else if (!background) {
+            while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) {}
         }
     }
-
+    free(line);
+    while (wait(NULL) > 0 || errno == EINTR) {}
     return 0;
 }

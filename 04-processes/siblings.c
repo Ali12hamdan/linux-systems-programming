@@ -1,42 +1,38 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
-#include <sys/types.h>
 #include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 
-int main() {
-    pid_t parent_pid = getpid();
-    printf("Parent Process: PID = %d, Parent PID = %d\n", parent_pid, getppid());
+static void report(const char *role, struct timespec start) {
+    struct timespec end;
+    clock_gettime(CLOCK_MONOTONIC, &end);
+    double ms = 1000.0 * (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1e6;
+    printf("%s PID=%ld PPID=%ld elapsed=%.2f ms\n", role, (long)getpid(), (long)getppid(), ms);
+}
 
-    pid_t child1_pid, child2_pid;
-
-    if ((child1_pid = fork()) == 0) {
-        printf("Child 1 Process: PID = %d, Parent PID = %d\n", getpid(), getppid());
-        clock_t start_time = clock();
-
-        sleep(5);
-
-        clock_t end_time = clock();
-        double execution_time = (double)(end_time - start_time) / CLOCKS_PER_SEC * 1000.0;
-        printf("Child 1 Execution Time: %.2f ms\n", execution_time);
-        exit(0);
+int main(void) {
+    struct timespec start;
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    int created = 0;
+    for (; created < 2; ++created) {
+        pid_t pid = fork();
+        if (pid == -1) {
+            perror("fork");
+            break;
+        }
+        if (pid == 0) {
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            usleep((created + 1) * 50000);
+            report("Child", start);
+            return 0;
+        }
     }
-
-    if ((child2_pid = fork()) == 0) {
-        printf("Child 2 Process: PID = %d, Parent PID = %d\n", getpid(), getppid());
-        clock_t start_time = clock();
-
-        sleep(10);
-
-        clock_t end_time = clock();
-        double execution_time = (double)(end_time - start_time) / CLOCKS_PER_SEC * 1000.0;
-        printf("Child 2 Execution Time: %.2f ms\n", execution_time);
-        exit(0);
+    int failed = created != 2;
+    for (int i = 0; i < created; ++i) {
+        int status;
+        if (wait(&status) < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) failed = 1;
     }
-
-    wait(NULL);
-    wait(NULL);
-
-    return 0;
+    report("Parent", start);
+    return failed;
 }
