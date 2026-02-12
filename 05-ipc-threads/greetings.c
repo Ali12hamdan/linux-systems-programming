@@ -1,7 +1,8 @@
-#include <stdio.h>
-#include <stdlib.h>
 #include <pthread.h>
+#include <stdio.h>
 #include <string.h>
+
+#include "number.h"
 
 struct Thread {
     pthread_t id;
@@ -9,38 +10,28 @@ struct Thread {
     char message[256];
 };
 
-void *thread_function(void *arg) {
-    struct Thread *thread_data = (struct Thread *)arg;
-    
-    printf("Thread %d is created.The ID is:%ld\n", thread_data->i,thread_data->id);
-    
-    snprintf(thread_data->message, sizeof(thread_data->message), "Hello from thread %d", thread_data->i);
-
-    printf("%s\n", thread_data->message);
-
-    pthread_exit(NULL);
+static void *greet(void *arg) {
+    struct Thread *thread = arg;
+    snprintf(thread->message, sizeof(thread->message), "Hello from thread %d", thread->i);
+    printf("%s (ID %lu)\n", thread->message, (unsigned long)pthread_self());
+    return NULL;
 }
 
-int main(int argc, char *argv[]) {
+int main(int argc, char **argv) {
     if (argc != 2) {
-        printf("Usage: %s <number_of_threads>\n", argv[0]);
+        fprintf(stderr, "Usage: %s THREADS\n", argv[0]);
         return 1;
     }
-
-    int n = atoi(argv[1]);
-
-    if (n <= 0) {
-        printf("Number of threads must be a positive integer.\n");
-        return 1;
+    int n = number(argv[1], 1, 256);
+    for (int i = 0; i < n; ++i) {
+        struct Thread thread = {.i = i};
+        printf("Creating thread %d\n", i);
+        int error = pthread_create(&thread.id, NULL, greet, &thread);
+        if (!error) error = pthread_join(thread.id, NULL);
+        if (error) {
+            fprintf(stderr, "pthread: %s\n", strerror(error));
+            return 1;
+        }
     }
-
-    struct Thread threads[n];
-
-    for (int i = 0; i < n; i++) {
-        threads[i].i = i + 1;
-        pthread_create(&threads[i].id, NULL, thread_function, &threads[i]);
-        pthread_join(threads[i].id, NULL);
-    }
-
     return 0;
 }

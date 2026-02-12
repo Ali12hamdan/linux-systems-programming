@@ -1,24 +1,11 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdbool.h>
-#include <pthread.h>
+#include "primes.h"
 
-bool is_prime(int n){
-    if (n <= 1) return false;
-    int i = 2;
-    for (; i * i <= n; i++) {
-        if (n % i == 0)
-            return false;
-    }
-    return true;
-}
+static pthread_mutex_t global_lock = PTHREAD_MUTEX_INITIALIZER;
+static int k = 0;
+static int c = 0;
+static int n = 0;
 
-pthread_mutex_t global_lock = PTHREAD_MUTEX_INITIALIZER;
-int k = 0;
-int c = 0;
-int n = 0;
-
-int get_number_to_check() {
+static int get_number_to_check(void) {
     int ret;
     pthread_mutex_lock(&global_lock);
     if (k != n) {
@@ -31,19 +18,20 @@ int get_number_to_check() {
     return ret;
 }
 
-void increment_primes() {
+static void increment_primes(void) {
     pthread_mutex_lock(&global_lock);
     c++;
     pthread_mutex_unlock(&global_lock);
 }
 
-void* check_primes(void* arg) {
+static void *check_primes(void *arg) {
+    (void)arg;
     while (1) {
         int number = get_number_to_check();
         if (number == -1) {
-            break; 
+            break;
         }
-        
+
         if (is_prime(number)) {
             increment_primes();
         }
@@ -53,24 +41,20 @@ void* check_primes(void* arg) {
 
 int main(int argc, char* argv[]) {
     if (argc != 3) {
-        printf("Usage: %s n m\n", argv[0]);
+        fprintf(stderr, "Usage: %s n m\n", argv[0]);
         return 1;
     }
 
-    n = atoi(argv[1]);
-    int m = atoi(argv[2]);
+    n = number(argv[1], 0, INT_MAX);
+    int m = number(argv[2], 1, MAX_THREADS);
+    pthread_t threads[MAX_THREADS];
 
-    pthread_t threads[m];
-    
-    for (int i = 0; i < m; i++) {
-        pthread_create(&threads[i], NULL, check_primes, NULL);
+    for (int i = 0; i < m; ++i) {
+        check_thread(pthread_create(&threads[i], NULL, check_primes, NULL));
     }
-
-    for (int i = 0; i < m; i++) {
-        pthread_join(threads[i], NULL);
+    for (int i = 0; i < m; ++i) {
+        check_thread(pthread_join(threads[i], NULL));
     }
-
     printf("Total primes in [0, %d) = %d\n", n, c);
-
     return 0;
 }

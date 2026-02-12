@@ -4,6 +4,7 @@ CPPFLAGS += -Iinclude -D_GNU_SOURCE
 WARNINGS = -std=c17 -Wall -Wextra -Wpedantic
 PROGRAMS = hello limits reverse convert frequency tribonacci cells triangle directory aggregate
 PROGRAMS += siblings dot_product fork_tree shell
+PROGRAMS += channel publisher subscriber greetings primes_static primes_mutex
 VPATH = $(wildcard [0-9][0-9]-*)
 BINS = $(addprefix build/,$(PROGRAMS))
 
@@ -13,6 +14,7 @@ all: $(BINS)
 $(PROGRAMS): %: build/%
 
 build/triangle: LDLIBS += -lm
+build/greetings build/primes_static build/primes_mutex: LDLIBS += -pthread
 
 build/%: %.c | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARNINGS) -MMD -MP $< -o $@ $(LDFLAGS) $(LDLIBS)
