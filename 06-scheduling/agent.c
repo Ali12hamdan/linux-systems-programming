@@ -1,72 +1,54 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
+#include <fcntl.h>
 #include <signal.h>
+#include <stdio.h>
+#include <unistd.h>
 
-#define FILE_PATH "/var/run/agent.pid"
-#define TEXT_FILE_PATH "text.txt"
-
-void sig_handler(int signo) {
-
-    if (signo == SIGUSR1) {
-        FILE *file = fopen(TEXT_FILE_PATH, "r");
-
-        if (file == NULL) {
-            perror("Error opening file");
-            exit(1);
-        }
-
-        char buffer[255];
-        while (fgets(buffer, sizeof(buffer), file)) {
-            printf("%s", buffer);
-        }
-
-        fclose(file);
-
+static int show_file(const char *path) {
+    FILE *text = fopen(path, "r");
+    if (!text) {
+        perror(path);
+        return 1;
     }
-    else if (signo == SIGUSR2) {
-        printf("Process terminating...\n");
-        exit(0);
-    }
+    char line[256];
+    while (fgets(line, sizeof(line), text)) fputs(line, stdout);
+    int failed = ferror(text);
+    fclose(text);
+    fflush(stdout);
+    return failed;
 }
 
-
-
-
-int main() {
-
-    FILE *fp = fopen(FILE_PATH, "w");
-    if (!fp) {
-        perror("Error opening file");
+int main(int argc, char **argv) {
+    if (argc != 3) {
+        fputs("Usage: agent PID_FILE TEXT_FILE\n", stderr);
         return 1;
     }
-
-    fprintf(fp, "%d", getpid());
-    fclose(fp);
-
-    signal(SIGUSR1, sig_handler);
-    signal(SIGUSR2, sig_handler);
-
-
-
-    FILE *text_file = fopen(TEXT_FILE_PATH, "r");
-
-    if (!text_file) {
-        perror("Error opening file");
+    sigset_t events;
+    sigemptyset(&events);
+    sigaddset(&events, SIGUSR1);
+    sigaddset(&events, SIGUSR2);
+    sigaddset(&events, SIGTERM);
+    sigaddset(&events, SIGINT);
+    if (sigprocmask(SIG_BLOCK, &events, NULL) < 0) {
+        perror("sigprocmask");
         return 1;
     }
-
-    char buffer[255];
-    
-    while (fgets(buffer, sizeof(buffer), text_file)) {
-        printf("%s", buffer);
+    int fd = open(argv[1], O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd < 0) {
+        perror(argv[1]);
+        return 1;
     }
-
-    fclose(text_file);
-
-    while (1) {
-        sleep(1);
+    struct flock lock = {.l_type = F_WRLCK, .l_whence = SEEK_SET};
+    int failed = fcntl(fd, F_SETLK, &lock) < 0 || dprintf(fd, "%ld\n", (long)getpid()) < 0;
+    if (failed) perror(argv[1]);
+    while (!failed) {
+        failed = show_file(argv[2]);
+        if (failed) break;
+        int sig;
+        failed = sigwait(&events, &sig);
+        if (failed || sig != SIGUSR1) break;
     }
-
-    return 0;
+    puts("Agent terminating");
+    unlink(argv[1]);
+    close(fd);
+    return failed != 0;
 }

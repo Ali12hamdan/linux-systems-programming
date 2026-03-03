@@ -1,103 +1,39 @@
+#include <limits.h>
+#include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-#include <signal.h>
-#include <time.h>
-#include <stdbool.h>
-#include<unistd.h>
-#include<sys/types.h>
 
+#include "number.h"
 
-// 6 digits for big triangular numbers like 113050
-#define TRI_BASE 1000000
+static volatile sig_atomic_t done;
 
-// current process pid (which executed this program)
-pid_t pid;
-
-// current process idx (starts from 0)
-int process_idx;
-
-// number of triangular numbers found so far
-long tris;
-
-bool is_triangular(long n){
-    for (long i = 1; i <= n; i++){
-      if (i * (i + 1) == 2 * n){
-         return true;
-      }
-   }
-   return false;
+static void terminate(int sig) {
+    done = sig;
 }
 
-void signal_handler(int signum){
-
-  // print info about number of triangulars found.
-	printf("Process %d (PID=<%d>): count of triangulars found so far is \e[0;31m%ld\e[0m\n", process_idx, pid, tris);
-
-	switch(signum) {
-    case SIGTSTP:
-        // pause the process indefinitely
-        printf("Process %d: stopping....\n", process_idx);
-        pause();
-        break;
-    case SIGCONT:
-        // continue the process
-        printf("Process %d: resuming....\n", process_idx);
-        break;
-    case SIGTERM:
-        // terminate the process
-        printf("Process %d: terminating....\n", process_idx);
-        exit(EXIT_SUCCESS);
-        break;
-    default:
-        break;
-	}
+static bool is_triangular(unsigned long long n) {
+    for (unsigned long long i = 1; i * (i + 1) <= 2 * n; ++i) {
+        if (i * (i + 1) == 2 * n) return true;
+    }
+    return false;
 }
 
-// generates a big number n
-long big_n() {
-    time_t t;
-    long n = 0;
-    srand((unsigned) time(&t));
-    while(n < TRI_BASE)
-        n += rand();
-    return n % TRI_BASE;
-}
-
-int main(int argc, char *argv[]){
-    // Get the process_idx from argv
+int main(int argc, char **argv) {
     if (argc != 2) {
-        fprintf(stderr, "Usage: %s [process_index]\n", argv[0]);
+        fputs("This worker is started by scheduler.\n", stderr);
         return 1;
     }
-    // process idx
-    process_idx = atoi(argv[1]);
-    
-    pid = getpid();
-
-    // Register the signals
-    signal(SIGTSTP, signal_handler);
-    signal(SIGCONT, signal_handler);
-    signal(SIGTERM, signal_handler);
-
-    long next_n = big_n() + 1;
-    // The first message after creating the process    
-    printf("Process %d (PID=<%d>): has been started\n", process_idx, pid); 
-    printf("Process %d (PID=<%d>): will find the next triangular number from [%ld, inf)\n", process_idx, pid, next_n);
-
-    // initialize counter
-    tris = 0;
-
-    while (1){
-        // In an infinite loop, search for next triangular numbers starting from {next_n}
-        // Every time you find a new triangular number, print the message:
-        // "Process {process_idx} (PID=<{pid}>): I found this triangular number \e[0;31m{next_n}\e[0m\n"
-        // and increase the count {tris}
-        if (is_triangular(next_n)) {
-            tris++;
-            printf("Process %d (PID=<%d>): I found this triangular number \e[0;31m%ld\e[0m\n", process_idx, pid, next_n);
-        }
-        next_n++;
+    int id = number(argv[1], 0, INT_MAX);
+    signal(SIGTERM, terminate);
+    srand((unsigned)getpid());
+    unsigned long long candidate = rand() % 1000000 + 1;
+    unsigned long count = 0;
+    raise(SIGSTOP);
+    while (!done) {
+        if (is_triangular(candidate++)) ++count;
     }
+    printf("Worker P%d found %lu triangular numbers\n", id, count);
     return 0;
 }

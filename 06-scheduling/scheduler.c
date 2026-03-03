@@ -1,240 +1,194 @@
+#include <errno.h>
+#include <limits.h>
+#include <signal.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
-#include <signal.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <sys/time.h>
-#define PS_MAX 10
+#include <time.h>
+#include <unistd.h>
 
+#include "number.h"
 
-typedef struct
-{
-    int idx;                     
-    int at, bt, rt, wt, ct, tat; 
-    int burst, arrival_time;     
-} ProcessData;
+enum { MAX_JOBS = 10 };
+typedef struct {
+    int id, arrival, burst, remaining, first_run, completion;
+    pid_t pid;
+} Job;
 
-int running_process = -1; 
+static volatile sig_atomic_t interrupted;
 
-unsigned total_time; 
-ProcessData data[PS_MAX]; 
-pid_t ps[PS_MAX]; 
-unsigned data_size;
+static void stop(int sig) {
+    interrupted = sig;
+}
 
-void read_file(FILE *file)
-{
-    char line[1000];
-    data_size = 0;
+static int by_arrival(const void *a, const void *b) {
+    const Job *left = a, *right = b;
+    if (left->arrival != right->arrival) return left->arrival - right->arrival;
+    return left->id - right->id;
+}
 
-    while (data_size < PS_MAX && fgets(line, sizeof(line), file) != NULL)
-    {
-        int at, bt;
-        if (sscanf(line, "%d %d %d", &data_size, &at, &bt) == 3)
-        {
-            data[data_size].idx = data_size;
-            data[data_size].rt = data[data_size].bt;
-            data[data_size].at = at;
-            data[data_size].bt = bt;
-            data[data_size].wt = 0;
-            data[data_size].ct = 0;
-            data[data_size].tat = 0;
-            data[data_size].arrival_time = at;
-            data[data_size].burst = bt; 
-            data_size++;
+static int read_jobs(const char *path, Job *jobs) {
+    FILE *file = fopen(path, "r");
+    if (!file) {
+        perror(path);
+        return 0;
+    }
+    char line[256], id[32], at[32], bt[32], extra;
+    int count = 0;
+    while (fgets(line, sizeof(line), file)) {
+        int fields = sscanf(line, "%31s %31s %31s %c", id, at, bt, &extra);
+        if (fields == EOF) continue;
+        if (fields != 3 || count == MAX_JOBS) goto invalid;
+        if (!count && !strcmp(id, "idx") && !strcmp(at, "at") && !strcmp(bt, "bt")) continue;
+        int idx = number(id, 0, INT_MAX);
+        for (int i = 0; i < count; ++i) {
+            if (idx == jobs[i].id) goto invalid;
         }
+        int burst = number(bt, 1, 100000);
+        jobs[count++] = (Job){.id = idx, .arrival = number(at, 0, 100000),
+                             .burst = burst, .remaining = burst, .first_run = -1};
+    }
+    if (ferror(file) || !count) goto invalid;
+    fclose(file);
+    qsort(jobs, count, sizeof(*jobs), by_arrival);
+    return count;
+
+invalid:
+    fprintf(stderr, "%s: expected 1-10 unique jobs (id arrival burst)\n", path);
+    fclose(file);
+    return 0;
+}
+
+// A worker stops itself after exec. Wait for that handshake and each later
+// suspension before dispatching another job on the simulated single CPU.
+static bool wait_stopped(Job *job) {
+    int status;
+    pid_t pid;
+    do {
+        pid = waitpid(job->pid, &status, WUNTRACED);
+    } while (pid < 0 && errno == EINTR);
+    if (pid > 0 && WIFSTOPPED(status)) return true;
+    job->pid = 0;
+    return false;
+}
+
+static void finish(Job *job) {
+    if (job->pid <= 0) return;
+    kill(job->pid, SIGTERM);
+    kill(job->pid, SIGCONT);
+    while (waitpid(job->pid, NULL, 0) < 0 && errno == EINTR) {}
+    job->pid = 0;
+}
+
+static bool run_worker(Job *job, int duration, int tick_ms) {
+    if (!job->pid) {
+        job->pid = fork();
+        if (job->pid < 0) {
+            perror("fork");
+            return false;
         }
-
-    for (int i = 0; i < PS_MAX; i++)
-    {
-        ps[i] = 0;
-    }
-}
-
-void resume(pid_t process)
-{
-    if (process > 0)
-    {
-        if (kill(process, SIGCONT) == -1)
-        {
-            perror("Error sending SIGCONT to the process");
+        if (!job->pid) {
+            char path[PATH_MAX], id[32];
+            ssize_t len = readlink("/proc/self/exe", path, sizeof(path) - 1);
+            if (len <= 0 || (size_t)len >= sizeof(path) - 1) _exit(1);
+            path[len] = '\0';
+            strcpy(strrchr(path, '/') + 1, "worker");
+            snprintf(id, sizeof(id), "%d", job->id);
+            execl(path, "worker", id, (char *)NULL);
+            perror("worker");
+            _exit(1);
         }
+        if (!wait_stopped(job)) return false;
     }
-    else
-    {
-    
-        fprintf(stderr, "Process is not created yet or has terminated.\n");
+    if (kill(job->pid, SIGCONT) < 0) return false;
+    struct timespec tick = {tick_ms / 1000, (tick_ms % 1000) * 1000000L};
+    for (int i = 0; i < duration && !interrupted; ++i) {
+        if (nanosleep(&tick, NULL) < 0) return false;
     }
+    if (duration == job->remaining) {
+        finish(job);
+    } else if (kill(job->pid, SIGSTOP) < 0 || !wait_stopped(job)) {
+        return false;
+    }
+    return !interrupted;
 }
-void suspend(pid_t process)
-{
-    if (process > 0)
-    {
-        if (kill(process, SIGTSTP) == -1)
-        {
-            perror("Error sending SIGTSTP to the process");
+
+static void report(const Job *jobs, int count) {
+    int total_wait = 0, total_turn = 0, total_response = 0;
+    puts("id arrival burst completion turnaround waiting response");
+    for (int i = 0; i < count; ++i) {
+        const Job *j = &jobs[i];
+        int turn = j->completion - j->arrival;
+        int wait = turn - j->burst;
+        int response = j->first_run - j->arrival;
+        printf("%2d %7d %5d %10d %10d %7d %8d\n", j->id, j->arrival, j->burst,
+               j->completion, turn, wait, response);
+        total_wait += wait;
+        total_turn += turn;
+        total_response += response;
+    }
+    printf("Mean turnaround=%.2f waiting=%.2f response=%.2f\n",
+           (double)total_turn / count, (double)total_wait / count, (double)total_response / count);
+}
+
+int main(int argc, char **argv) {
+    int tick_ms = 0;
+    if (argc >= 5 && !strcmp(argv[argc - 2], "--tick-ms")) {
+        tick_ms = number(argv[argc - 1], 1, 10000);
+        argc -= 2;
+    }
+    bool sjf = argc >= 2 && !strcmp(argv[1], "sjf");
+    bool rr = argc >= 2 && !strcmp(argv[1], "rr");
+    if (argc != (rr ? 4 : 3) || (!rr && !sjf && strcmp(argv[1], "fcfs"))) {
+        fputs("Usage: scheduler {fcfs|sjf|rr} FILE [QUANTUM for rr] [--tick-ms MS]\n", stderr);
+        return 1;
+    }
+    int quantum = rr ? number(argv[3], 1, 100000) : INT_MAX;
+    Job jobs[MAX_JOBS], *ready[MAX_JOBS];
+    int count = read_jobs(argv[2], jobs);
+    if (!count) return 1;
+    signal(SIGINT, stop);
+    signal(SIGTERM, stop);
+    setvbuf(stdout, NULL, _IOLBF, 0);
+
+    int now = 0, next = 0, queued = 0;
+    while ((next < count || queued) && !interrupted) {
+        if (!queued && jobs[next].arrival > now) {
+            printf("[%d,%d) idle\n", now, jobs[next].arrival);
+            now = jobs[next].arrival;
         }
-    }
-    else
-    {
-      
-        fprintf(stderr, "Process is not created yet or has terminated.\n");
-    }
-}
-void terminate(pid_t process)
-{
-    
-    if (process > 0)
-    {
-        if (kill(process, SIGTERM) == -1)
-        {
-            perror("Error sending SIGTERM to the process");
+        while (next < count && jobs[next].arrival <= now) ready[queued++] = &jobs[next++];
+
+        int pick = 0;
+        if (sjf) {
+            for (int i = 1; i < queued; ++i) {
+                if (ready[i]->burst < ready[pick]->burst) pick = i;
+            }
         }
-    }
-    else
-    {
-     
-        fprintf(stderr, "Process is not created yet or has terminated.\n");
-    }
-}
+        Job *job = ready[pick];
+        --queued;
+        memmove(ready + pick, ready + pick + 1, (queued - pick) * sizeof(*ready));
 
-
-void create_process(int new_process) {
-    if (running_process != -1) {
-        suspend(running_process);
-    }
-
-    pid_t child_pid = fork();
-    if (child_pid == 0) {
-        char process_idx_str[10];
-        sprintf(process_idx_str, "%d", new_process);
-        char* args[] = {"./worker", process_idx_str, NULL};
-        execvp(args[0], args);
-    } else if (child_pid > 0) {
-        ps[new_process] = child_pid;
-        running_process = new_process;
-        printf("Scheduler: Starting Process %d (Remaining Time: %d)\n", new_process, data[new_process].burst);
-    }
-}
-
-ProcessData find_next_process() {
-    int location = 0;
-    for (int i = 0; i < data_size; i++) {
-        if (data[i].at < data[location].at) {
-            location = i;
+        if (job->first_run < 0) job->first_run = now;
+        int duration = job->remaining < quantum ? job->remaining : quantum;
+        printf("[%d,%d) P%d\n", now, now + duration, job->id);
+        if (tick_ms && !run_worker(job, duration, tick_ms)) {
+            fputs("Worker run interrupted or failed\n", stderr);
+            interrupted = 1;
+            break;
         }
+        now += duration;
+        job->remaining -= duration;
+
+        // Arrivals at the slice boundary precede the preempted job.
+        while (next < count && jobs[next].arrival <= now) ready[queued++] = &jobs[next++];
+        if (job->remaining) ready[queued++] = job;
+        else job->completion = now;
     }
-
-    if (data[location].at > total_time) {
-        printf("Scheduler: Runtime: %u seconds.\nProcess %d: has not arrived yet.\n", total_time, location);
-        total_time++;
-        return find_next_process();
-    }
-
-    return data[location];
-}
-
-void report() {
-    printf("Simulation results.....\n");
-	int sum_wt = 0;
-	int sum_tat = 0;
-	for (int i=0; i< data_size; i++){
-		printf("process %d: \n", i);
-		printf("	at=%d\n", data[i].arrival_time);
-		printf("	bt=%d\n", data[i].bt);
-		printf("	ct=%d\n", data[i].ct);
-		printf("	wt=%d\n", data[i].wt);
-		printf("	tat=%d\n", data[i].tat);
-		printf("	rt=%d\n", data[i].rt);
-		sum_wt += data[i].wt;
-		sum_tat += data[i].tat;
-	}
-
-	printf("data size = %d\n", data_size);
-	float avg_wt = (float)sum_wt/data_size;
-	float avg_tat = (float)sum_tat/data_size;
-	printf("Average results for this run:\n");
-	printf("	avg_wt=%f\n", avg_wt);
-	printf("	avg_tat=%f\n", avg_tat);
-}
-
-void check_burst() {
-    for (int i = 0; i < data_size; i++) {
-        if (data[i].burst > 0) {
-            return;
-        }
-    }
-    report();
-    exit(EXIT_SUCCESS);
-}
-
-
-void schedule_handler(int signum)
-{
-    total_time++;
-
-    if (running_process >= 0)
-    {
-        data[running_process].burst--;
-
-        printf("Scheduler: Runtime: %u seconds\n", total_time);
-        printf("Process %d is running with %d seconds left\n", running_process, data[running_process].burst);
-
-        if (data[running_process].burst == 0)
-        {
-            printf("Scheduler: Terminating Process %d (Remaining Time: 0)\n", running_process);
-            terminate(ps[running_process]);
-
-            waitpid(ps[running_process], NULL, 0);
-
-            data[running_process].ct = total_time;
-            data[running_process].tat = data[running_process].ct - data[running_process].at;
-            data[running_process].wt = data[running_process].tat - data[running_process].bt;
-
-            data[running_process].at = 10000000;
-
-            running_process = -1;
-        }
-    }
-    check_burst();
-    ProcessData next_process = find_next_process();
-
-    if (!(next_process.idx == running_process))
-    {
-        running_process = next_process.idx;
-
-        printf("Scheduler: Starting Process %d (Remaining Time: %d)\n", running_process, data[running_process].burst);
-
-        create_process(running_process);
-
-        data[running_process].rt = total_time - data[running_process].at;
-
-    }
-
-}
-
-
-int main(int argc, char *argv[]) {
-
-    FILE *in_file = fopen(argv[1], "r");
-    if (in_file == NULL) {
-        printf("File is not found or cannot open it!\n");
-        exit(EXIT_FAILURE);
-    } else {
-        read_file(in_file);
-    }
-
-
-    struct itimerval timer;
-timer.it_value.tv_sec = 1;
-    timer.it_value.tv_usec = 0;
-
-    timer.it_interval.tv_sec = 1;
-    timer.it_interval.tv_usec = 0;
-
-    setitimer(ITIMER_REAL, &timer, NULL);
-
-    signal(SIGALRM, schedule_handler);
-
-    while (1); 
+    for (int i = 0; i < count; ++i) finish(&jobs[i]);
+    if (interrupted) return 1;
+    report(jobs, count);
+    return 0;
 }
