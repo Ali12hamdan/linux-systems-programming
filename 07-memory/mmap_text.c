@@ -1,105 +1,68 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
 #include <ctype.h>
+#include <stdio.h>
+#include <sys/mman.h>
+#include <unistd.h>
 
-int main() {
-    // Creating an empty file
-    FILE *file = fopen("text.txt", "w");
-    if (file == NULL) {
-        perror("Error creating file");
-        exit(EXIT_FAILURE);
-    }
-    fclose(file);
+#include "number.h"
 
-    // Open /dev/random
-    int randomFile = open("/dev/random", O_RDONLY);
-    if (randomFile == -1) {
-        perror("Error opening /dev/random");
-        exit(EXIT_FAILURE);
-    }
-
-    // Open text.txt
-    int textFile = open("text.txt", O_RDWR);
-    if (textFile == -1) {
-        perror("Error opening text.txt");
-        exit(EXIT_FAILURE);
-    }
-
-    // Seek to the end of the file
-    if (lseek(textFile, 0, SEEK_END) == -1) {
-        perror("Error seeking to the end of the file");
-        exit(EXIT_FAILURE);
-    }
-
-    // Memory map the text file
-    struct stat st;
-    if (fstat(textFile, &st) == -1) {
-        perror("Error getting file status");
-        exit(EXIT_FAILURE);
-    }
-
-    long page_size = sysconf(_SC_PAGESIZE);
-    long chunk_size = 1024 * page_size;
-
-    void *mapped = mmap(0, st.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, textFile, 0);
-    if (mapped == MAP_FAILED) {
-        close(textFile);
-        perror("Error mmapping the file");
-        exit(EXIT_FAILURE);
-    }
-
-    // Generate and add characters
-    long bytes_written = st.st_size;
-    while (bytes_written < 500 * 1024 * 1024) {
-        char c;
-        read(randomFile, &c, 1);
-        if (isprint(c) && bytes_written % (1024 * sizeof(char) + 1) != 1024 * sizeof(char)) {
-            *((char *)mapped + bytes_written) = c;
-            bytes_written++;
+static int generate(FILE *text, size_t size) {
+    FILE *random = fopen("/dev/urandom", "rb");
+    if (!random) return -1;
+    unsigned char bytes[65536];
+    size_t written = 0;
+    while (written < size) {
+        size_t n = fread(bytes, 1, sizeof(bytes), random);
+        if (n == 0) break;
+        for (size_t i = 0; i < n && written < size; ++i) {
+            if (!isprint(bytes[i])) continue;
+            int ch = written % 1025 == 1024 ? '\n' : bytes[i];
+            if (fputc(ch, text) == EOF) {
+                fclose(random);
+                return -1;
+            }
+            ++written;
         }
     }
+    fclose(random);
+    return written == size ? fflush(text) : -1;
+}
 
-    // Unmap the memory
-    if (munmap(mapped, st.st_size) == -1) {
-        perror("Error un-mmapping the file");
-    }
-    close(textFile);
-    close(randomFile);
-
-    // Open the text file again for reading and processing chunks
-    textFile = open("text.txt", O_RDWR);
-    if (textFile == -1) {
-        perror("Error opening text.txt again");
-        exit(EXIT_FAILURE);
-    }
-
-    mapped = mmap(0, st.st_size, PROT_READ | PROT_WRITE, MAP_SHARED, textFile, 0);
-    if (mapped == MAP_FAILED) {
-        close(textFile);
-        perror("Error mmapping the file again");
-        exit(EXIT_FAILURE);
-    }
-
-    // Count the capital letters and replace them with lowercase letters
-    int capital_count = 0;
-    for (long i = 0; i < st.st_size; i++) {
-        char *current_char = (char *)mapped + i;
-        if (*current_char >= 'A' && *current_char <= 'Z') {
-            capital_count++;
-            *current_char = tolower(*current_char);
+static int lowercase(int fd, size_t size) {
+    long page = sysconf(_SC_PAGESIZE);
+    if (page < 1) return -1;
+    size_t chunk = 1024 * (size_t)page;
+    size_t capitals = 0;
+    for (size_t offset = 0; offset < size; offset += chunk) {
+        size_t length = size - offset < chunk ? size - offset : chunk;
+        unsigned char *data = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, offset);
+        if (data == MAP_FAILED) return -1;
+        for (size_t i = 0; i < length; ++i) {
+            if (isupper(data[i])) {
+                ++capitals;
+                data[i] = tolower(data[i]);
+            }
         }
+        if (munmap(data, length) < 0) return -1;
     }
-    printf("Total number of capital letters: %d\n", capital_count);
-
-    // Unmap the memory again
-    if (munmap(mapped, st.st_size) == -1) {
-        perror("Error un-mmapping the file again");
-    }
-    close(textFile);
-
+    printf("Lowercased %zu capital letters in %zu bytes\n", capitals, size);
     return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc < 2 || argc > 3) {
+        fputs("Usage: mmap_text NEW_FILE [MiB]\n", stderr);
+        return 1;
+    }
+    size_t size = (argc == 3 ? number(argv[2], 1, 500) : 1) * 1024UL * 1024;
+    FILE *text = fopen(argv[1], "w+bx");
+    if (!text) {
+        perror(argv[1]);
+        return 1;
+    }
+    if (generate(text, size) < 0 || lowercase(fileno(text), size) < 0) {
+        perror("mmap_text");
+        fclose(text);
+        return 1;
+    }
+    return fclose(text) != 0;
 }

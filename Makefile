@@ -6,6 +6,7 @@ PROGRAMS = hello limits reverse convert frequency tribonacci cells triangle dire
 PROGRAMS += siblings dot_product fork_tree shell
 PROGRAMS += channel publisher subscriber greetings primes_static primes_mutex
 PROGRAMS += scheduler worker agent controller
+PROGRAMS += allocator mmap_text
 VPATH = $(wildcard [0-9][0-9]-*)
 BINS = $(addprefix build/,$(PROGRAMS))
 
