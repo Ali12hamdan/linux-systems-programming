@@ -1,71 +1,29 @@
 #include <stdio.h>
-#include <stdlib.h>
-#include <sys/types.h>
-#include <unistd.h>
 #include <sys/mman.h>
-#include <string.h>
-#include <fcntl.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
-#ifndef MAP_ANONYMOUS
-  #ifdef MAP_ANON
-    #define MAP_ANONYMOUS MAP_ANON
-  #else
-    #define MAP_ANONYMOUS 0x20
-  #endif
-#endif
-
-int main() {
-
-    FILE *file = fopen("/tmp/ex1.pid", "w");
-    if (file == NULL) {
-        perror("Failed to open file");
+int main(void) {
+    char *message = mmap(NULL, 64, PROT_READ | PROT_WRITE,
+                         MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    if (message == MAP_FAILED) {
+        perror("mmap");
         return 1;
     }
-    fprintf(file, "%d", getpid());
-    fclose(file);
-
-    char password[14];
-    password[0] = 'a';
-    password[1] = 'l';
-    password[2] = 'i';
-    password[3] = ' ';
-    password[4] = 'h';
-    password[5] = 'a';
-    password[6] = 'm';
-    password[7] = 'd';
-    password[8] = 'a';
-    password[9] = 'n';
-    password[10] = 'u';
-    password[11] = 'n';
-    password[12] = 'i';
-    password[13] = '\0';
-    strcpy(password, "pass:");
-    int fd = open("/dev/urandom", O_RDONLY);
-    if (fd == -1) {
-        perror("Failed to open /dev/urandom");
+    snprintf(message, 64, "written by parent %ld", (long)getpid());
+    printf("Before fork: %p %s\n", (void *)message, message);
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid < 0) {
+        perror("fork");
         return 1;
     }
-
-    for (int i = 5; i < 13; i++) {
-        unsigned char rand_char;
-        do {
-            read(fd, &rand_char, 1);
-        } while (rand_char < 32 || rand_char > 126);  
-        password[i] = rand_char;
+    if (pid == 0) {
+        snprintf(message, 64, "updated by child %ld", (long)getpid());
+        _exit(0);
     }
-    password[13] = '\0';  
-    close(fd);
-
-    char *addr = mmap(NULL, 14, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
-    if (addr == MAP_FAILED) {
-        perror("mmap failed");
-        return 1;
-    }
-    strcpy(addr, password);
-
-    while (1) {
-        sleep(1);
-    }
-
-    return 0;
+    int status;
+    if (waitpid(pid, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) return 1;
+    printf("After wait:  %p %s\n", (void *)message, message);
+    return munmap(message, 64) != 0;
 }

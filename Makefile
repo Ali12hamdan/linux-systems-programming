@@ -7,6 +7,7 @@ PROGRAMS += siblings dot_product fork_tree shell
 PROGRAMS += channel publisher subscriber greetings primes_static primes_mutex
 PROGRAMS += scheduler worker agent controller
 PROGRAMS += allocator mmap_text
+PROGRAMS += mapping rss pager
 VPATH = $(wildcard [0-9][0-9]-*)
 BINS = $(addprefix build/,$(PROGRAMS))
 
@@ -14,6 +15,13 @@ BINS = $(addprefix build/,$(PROGRAMS))
 all: $(BINS)
 
 $(PROGRAMS): %: build/%
+
+PAGING = build/pager.o build/mmu.o build/replacement.o build/tlb.o
+build/pager: $(PAGING) | build
+	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS) $(LDLIBS)
+
+build/%.o: %.c | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(WARNINGS) -MMD -MP -c $< -o $@
 
 build/scheduler: | build/worker
 build/triangle: LDLIBS += -lm
@@ -31,4 +39,4 @@ test: all
 clean:
 	rm -rf build
 
--include $(BINS:=.d)
+-include $(BINS:=.d) $(PAGING:.o=.d)

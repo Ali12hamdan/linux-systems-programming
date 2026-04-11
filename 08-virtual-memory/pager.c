@@ -1,173 +1,135 @@
+#include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdbool.h>
-#include <signal.h>
-#include <unistd.h>
 #include <string.h>
-#include <fcntl.h>
 #include <sys/mman.h>
-#include <sys/types.h>
-#include <sys/stat.h>
-#include <time.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
-#define PAGE_SIZE 8 
+#include "number.h"
+#include "paging.h"
 
-typedef struct PTE {
-    bool valid;
-    int frame;
-    bool dirty;
-    int referenced;
-} PTE;
+typedef struct {
+    char data[PAGE_BYTES + 1];
+} Page;
 
-char **RAM = NULL;
-char **disk = NULL;
-int frames, pages;
-
-void initialize_disk(int pages);
-void print_ram(int frames);
-void print_disk(int pages);
-void simulate_page_request(PTE *page_table, int page_number, pid_t mmu_pid);
-void pager_load_page_to_ram(int page_number, int frame_number);
-void pager_write_page_to_disk(int page_number, int frame_number);
-void cleanup();
-
-int main(int argc, char *argv[]) {
-    if (argc != 3) {
-        fprintf(stderr, "Usage: %s <number_of_frames> <number_of_pages>\n", argv[0]);
-        return EXIT_FAILURE;
+static int serve(PageTable *table, pid_t child, enum Policy policy, const sigset_t *events) {
+    Page disk[MAX_PAGES], ram[MAX_PAGES];
+    for (int i = 0; i < table->pages; ++i) {
+        snprintf(disk[i].data, sizeof(disk[i].data), "page%04u", (unsigned)i % MAX_PAGES);
     }
-
-    frames = atoi(argv[1]);
-    pages = atoi(argv[2]);
-
-    RAM = (char **)malloc(frames * sizeof(char *));
-    if (RAM == NULL) {
-        perror("Memory allocation for RAM failed");
-        return EXIT_FAILURE;
-    }
-    for (int i = 0; i < frames; i++) {
-        RAM[i] = (char *)malloc((PAGE_SIZE + 1) * sizeof(char));
-        if (RAM[i] == NULL) {
-            perror("Memory allocation for RAM frame failed");
-            cleanup();
-            return EXIT_FAILURE;
+    int used = 0, reads = 0, writes = 0;
+    for (;;) {
+        siginfo_t info;
+        int event = sigwaitinfo(events, &info);
+        if (event < 0) {
+            if (errno == EINTR) continue;
+            perror("sigwaitinfo");
+            kill(child, SIGTERM);
+            break;
         }
-        memset(RAM[i], 0, PAGE_SIZE + 1); 
-    }
-
-    disk = (char **)malloc(pages * sizeof(char *));
-    if (disk == NULL) {
-        perror("Memory allocation for disk failed");
-        cleanup();
-        return EXIT_FAILURE;
-    }
-    for (int i = 0; i < pages; i++) {
-        disk[i] = (char *)malloc((PAGE_SIZE + 1) * sizeof(char));
-        if (disk[i] == NULL) {
-            perror("Memory allocation for disk page failed");
-            cleanup();
-            return EXIT_FAILURE;
+        if (info.si_pid != child) continue;
+        if (event == SIGCHLD) {
+            if (info.si_code == CLD_STOPPED || info.si_code == CLD_CONTINUED) continue;
+            break;
         }
+        int page = table->requested;
+        int frame;
+        table->evicted = -1;
+        if (used < table->frames) {
+            frame = used++;
+        } else {
+            int victim = choose_victim(table, policy);
+            PTE *old = &table->entries[victim];
+            frame = old->frame;
+            table->evicted = victim;
+            if (old->dirty) {
+                disk[victim] = ram[frame];
+                ++writes;
+            }
+            printf("  evict page %d%s\n", victim, old->dirty ? " (write back)" : "");
+            *old = (PTE){.frame = -1};
+        }
+        ram[frame] = disk[page];
+        ++reads;
+        table->entries[page] = (PTE){.frame = frame};
+        printf("  load %s into frame %d\n", ram[frame].data, frame);
+        if (kill(child, SIGUSR2) < 0) break;
     }
-
-    initialize_disk(pages);
-    print_disk(pages);
-
-    pid_t mmu_pid = getpid();
-    PTE *page_table;
-    size_t page_table_size = pages * sizeof(PTE);
-    int fd;
-
-    fd = open("/tmp/ex2/pagetable", O_RDWR | O_CREAT, S_IRUSR | S_IWUSR);
-    if (fd == -1) {
-        perror("Error opening file");
-        cleanup();
-        return EXIT_FAILURE;
-    }
-
-    if (ftruncate(fd, page_table_size) == -1) {
-        perror("Error setting file size");
-        close(fd);
-        cleanup();
-        return EXIT_FAILURE;
-    }
-
-    page_table = mmap(NULL, page_table_size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (page_table == MAP_FAILED) {
-        perror("Error mapping file");
-        close(fd);
-        cleanup();
-        return EXIT_FAILURE;
-    }
-
-    for (int i = 0; i < pages; i++) {
-        page_table[i].valid = false;
-        page_table[i].frame = -1;
-        page_table[i].dirty = false;
-        page_table[i].referenced = 0;
-    }
-
-    for (int i = 0; i < pages; i++) {
-        simulate_page_request(page_table, i, mmu_pid);
-        print_ram(frames);
-    }
-
-    munmap(page_table, page_table_size);
-    close(fd);
-    cleanup();
-
+    int status;
+    if (waitpid(child, &status, 0) < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) return 1;
+    printf("Disk reads=%d writebacks=%d accesses=%d\n", reads, writes, reads + writes);
     return 0;
 }
 
-void initialize_disk(int pages) {
-    srand(time(NULL));
-    for (int i = 0; i < pages; i++) {
-        for (int j = 0; j < PAGE_SIZE; j++) {
-            disk[i][j] = ' ' + (rand() % ('~' - ' ')); 
+int main(int argc, char **argv) {
+    if (argc < 5) {
+        fputs("Usage: pager PAGES FRAMES {random|nfu|aging} [--tlb] R0 W1 ...\n", stderr);
+        return 1;
+    }
+    int pages = number(argv[1], 1, MAX_PAGES);
+    int frames = number(argv[2], 1, pages);
+    enum Policy policy;
+    if (!strcmp(argv[3], "random")) policy = RANDOM;
+    else if (!strcmp(argv[3], "nfu")) policy = NFU;
+    else if (!strcmp(argv[3], "aging")) policy = AGING;
+    else {
+        fputs("Expected random, nfu or aging\n", stderr);
+        return 1;
+    }
+    bool tlb = !strcmp(argv[4], "--tlb");
+    int first = tlb ? 5 : 4;
+    if (argc == first) {
+        fputs("Missing requests\n", stderr);
+        return 1;
+    }
+    for (int i = first; i < argc; ++i) {
+        if (argv[i][0] != 'R' && argv[i][0] != 'W') {
+            fprintf(stderr, "Invalid access: %s\n", argv[i]);
+            return 1;
         }
-        disk[i][PAGE_SIZE] = '\0'; 
+        number(argv[i] + 1, 0, pages - 1);
     }
-}
 
-void print_ram(int frames) {
-    printf("RAM state:\n");
-    for (int i = 0; i < frames; i++) {
-        printf("%d: \"%s\"\n", i, RAM[i]);
+    FILE *file = tmpfile();
+    if (!file || ftruncate(fileno(file), sizeof(PageTable))) {
+        perror("page table file");
+        return 1;
     }
-}
-
-void print_disk(int pages) {
-    printf("Disk state:\n");
-    for (int i = 0; i < pages; i++) {
-        printf("%d: \"%s\"\n", i, disk[i]);
+    PageTable *table = mmap(NULL, sizeof(*table), PROT_READ | PROT_WRITE,
+                            MAP_SHARED, fileno(file), 0);
+    fclose(file);
+    if (table == MAP_FAILED) {
+        perror("mmap");
+        return 1;
     }
-}
+    table->pages = pages;
+    table->frames = frames;
+    for (int i = 0; i < pages; ++i) table->entries[i].frame = -1;
 
-void simulate_page_request(PTE *page_table, int page_number, pid_t mmu_pid) {
-    if (!page_table[page_number].valid) {
-        page_table[page_number].referenced = (int)mmu_pid;
-        kill(mmu_pid, SIGUSR1);
-        pause(); 
+    // Block both directions before fork so even an immediate reply stays pending.
+    sigset_t events;
+    sigemptyset(&events);
+    sigaddset(&events, SIGUSR1);
+    sigaddset(&events, SIGUSR2);
+    sigaddset(&events, SIGCHLD);
+    if (sigprocmask(SIG_BLOCK, &events, NULL)) {
+        perror("sigprocmask");
+        return 1;
     }
-    
-}
-
-void pager_load_page_to_ram(int page_number, int frame_number) {
-    strncpy(RAM[frame_number], disk[page_number], PAGE_SIZE);
-}
-
-void pager_write_page_to_disk(int page_number, int frame_number) {
-    strncpy(disk[page_number], RAM[frame_number], PAGE_SIZE);
-}
-
-void cleanup() {
-    for (int i = 0; i < frames; i++) {
-        free(RAM[i]);
+    sigdelset(&events, SIGUSR2);
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    printf("Policy=%s pages=%d frames=%d\n", argv[3], pages, frames);
+    srand(1);
+    pid_t parent = getpid();
+    pid_t child = fork();
+    if (child < 0) {
+        perror("fork");
+        return 1;
     }
-    free(RAM);
-
-    for (int i = 0; i < pages; i++) {
-        free(disk[i]);
-    }
-    free(disk);
+    int failed = child == 0 ? run_mmu(table, parent, argc - first, argv + first, tlb)
+                            : serve(table, child, policy, &events);
+    munmap(table, sizeof(*table));
+    return failed;
 }
