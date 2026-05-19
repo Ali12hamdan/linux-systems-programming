@@ -9,6 +9,7 @@ PROGRAMS += scheduler worker agent controller
 PROGRAMS += allocator mmap_text
 PROGRAMS += mapping rss pager
 PROGRAMS += monitor links
+PROGRAMS += list_root tinyfs
 VPATH = $(wildcard [0-9][0-9]-*)
 BINS = $(addprefix build/,$(PROGRAMS))
 

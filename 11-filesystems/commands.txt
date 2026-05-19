@@ -1,0 +1,7 @@
+C notes 2
+W notes 0 hello from block zero
+W notes 1 still here after restart
+C scratch 1
+L
+D scratch
+R notes 0
