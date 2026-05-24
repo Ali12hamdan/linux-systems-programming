@@ -18,28 +18,28 @@ static void *prime_counter(void *arg) {
     return NULL;
 }
 
-int main(int argc, char* argv[]) {
+int main(int argc, char **argv) {
     if (argc != 3) {
-        fprintf(stderr, "Usage: %s n m\n", argv[0]);
+        fprintf(stderr, "Usage: %s LIMIT THREADS\n", argv[0]);
         return 1;
     }
 
-    int n = number(argv[1], 0, INT_MAX);
-    int m = number(argv[2], 1, MAX_THREADS);
+    int limit = number(argv[1], 0, INT_MAX);
+    int workers = number(argv[2], 1, MAX_THREADS);
     pthread_t threads[MAX_THREADS];
     prime_request requests[MAX_THREADS];
 
-    for (int i = 0; i < m; ++i) {
-        requests[i].a = (long long)i * n / m;
-        requests[i].b = (long long)(i + 1) * n / m;
+    for (int i = 0; i < workers; ++i) {
+        requests[i].a = (long long)i * limit / workers;
+        requests[i].b = (long long)(i + 1) * limit / workers;
         check_thread(pthread_create(&threads[i], NULL, prime_counter, &requests[i]));
     }
 
     int total_primes = 0;
-    for (int i = 0; i < m; ++i) {
+    for (int i = 0; i < workers; ++i) {
         check_thread(pthread_join(threads[i], NULL));
         total_primes += requests[i].count;
     }
-    printf("Total primes in [0, %d) = %d\n", n, total_primes);
+    printf("Total primes in [0, %d) = %d\n", limit, total_primes);
     return 0;
 }

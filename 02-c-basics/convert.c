@@ -1,6 +1,5 @@
 #include <limits.h>
 #include <stdio.h>
-#include <string.h>
 
 #include "number.h"
 
@@ -31,18 +30,22 @@ static int convert(const char *digits, int source, int target) {
 
 int main(int argc, char **argv) {
     char digits[128], source[32], target[32];
-    if (argc == 1 && scanf("%127s %31s %31s", digits, source, target) == 3) {
-        if (!convert(digits, number(source, 2, 10), number(target, 2, 10))) {
-            return 0;
-        }
-    } else if (argc == 4) {
-        if (!convert(argv[1], number(argv[2], 2, 10), number(argv[3], 2, 10))) {
-            return 0;
-        }
+    const char *input, *from, *to;
+    if (argc == 4) {
+        input = argv[1];
+        from = argv[2];
+        to = argv[3];
+    } else if (argc == 1 && scanf("%127s %31s %31s", digits, source, target) == 3) {
+        input = digits;
+        from = source;
+        to = target;
     } else {
         fputs("Usage: convert NUMBER FROM_BASE TO_BASE\n", stderr);
         return 1;
     }
-    fputs("Cannot convert!\n", stderr);
-    return 1;
+    if (convert(input, number(from, 2, 10), number(to, 2, 10))) {
+        fputs("Cannot convert!\n", stderr);
+        return 1;
+    }
+    return 0;
 }

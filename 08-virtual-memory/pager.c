@@ -15,7 +15,7 @@ typedef struct {
 } Page;
 
 static int serve(PageTable *table, pid_t child, enum Policy policy, const sigset_t *events) {
-    Page disk[MAX_PAGES], ram[MAX_PAGES];
+    Page disk[MAX_PAGES], ram[MAX_PAGES] = {0};
     for (int i = 0; i < table->pages; ++i) {
         snprintf(disk[i].data, sizeof(disk[i].data), "page%04u", (unsigned)i % MAX_PAGES);
     }

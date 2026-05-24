@@ -94,7 +94,9 @@ static bool run_worker(Job *job, int duration, int tick_ms) {
             ssize_t len = readlink("/proc/self/exe", path, sizeof(path) - 1);
             if (len <= 0 || (size_t)len >= sizeof(path) - 1) _exit(1);
             path[len] = '\0';
-            strcpy(strrchr(path, '/') + 1, "worker");
+            char *name = strrchr(path, '/');
+            if (!name || (size_t)(name + 1 - path) + sizeof("worker") > sizeof(path)) _exit(1);
+            memcpy(name + 1, "worker", sizeof("worker"));
             snprintf(id, sizeof(id), "%d", job->id);
             execl(path, "worker", id, (char *)NULL);
             perror("worker");
