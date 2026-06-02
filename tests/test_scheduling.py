@@ -1,3 +1,4 @@
+import select
 import subprocess
 import tempfile
 import unittest
@@ -39,9 +40,11 @@ class Scheduling(unittest.TestCase):
             with subprocess.Popen([BIN / "agent", pid, text], stdout=subprocess.PIPE,
                                   text=True) as agent:
                 try:
+                    self.assertTrue(select.select([agent.stdout], [], [], 3)[0], "agent timed out")
                     self.assertEqual(agent.stdout.readline(), "before\n")
                     text.write_text("after\n")
                     run("controller", pid, stdin="read\n")
+                    self.assertTrue(select.select([agent.stdout], [], [], 3)[0], "agent timed out")
                     self.assertEqual(agent.stdout.readline(), "after\n")
                     run("controller", pid, stdin="stop\ncontinue\nexit\n")
                     self.assertEqual(agent.wait(timeout=2), 0)

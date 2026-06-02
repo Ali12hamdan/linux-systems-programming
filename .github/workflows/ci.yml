@@ -1,0 +1,19 @@
+name: Linux checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile with warnings as errors
+        run: make -j2 CFLAGS="-O2 -g -Werror"
+      - name: Check shell syntax and run integration tests
+        run: make test
+      - name: Run the walkthrough
+        run: make demo
