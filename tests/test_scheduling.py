@@ -6,7 +6,7 @@ from pathlib import Path
 
 from support import BIN, ROOT, run
 
-DATA = ROOT / "06-scheduling/data.txt"
+DATA = ROOT / "scheduling/data.txt"
 
 
 class Scheduling(unittest.TestCase):

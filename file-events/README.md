@@ -1,6 +1,6 @@
 # File events, links and permissions
 
-Run `make` then `10-file-events/demo.sh` from the repository root. The [demo](demo.sh) creates a temporary workspace, starts the [inotify monitor](monitor.c), waits for its watch to be active and runs the [link operations](links.c). It prints the event log and removes its workspace on exit.
+Run `make` then `file-events/demo.sh` from the repository root. The [demo](demo.sh) creates a temporary workspace, starts the [inotify monitor](monitor.c), waits for its watch to be active and runs the [link operations](links.c). It prints the event log and removes its workspace on exit.
 
 ## What the watch sees
 
@@ -12,7 +12,7 @@ To watch a directory directly, run `./build/monitor PATH`. The watch covers the 
 
 ## Inspect metadata
 
-`10-file-events/metadata.sh` runs [five small experiments](metadata.sh) in a private temporary directory. They compare file encodings and executables, copies and inode numbers, hard links and search scope, dangling symlinks, and permission changes. The last three modes show how to read octal permissions.
+`file-events/metadata.sh` runs [five small experiments](metadata.sh) in a private temporary directory. They compare file encodings and executables, copies and inode numbers, hard links and search scope, dangling symlinks, and permission changes. The last three modes show how to read octal permissions.
 
 | Mode | Owner | Group | Others |
 |---|---|---|---|

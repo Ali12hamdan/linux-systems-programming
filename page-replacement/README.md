@@ -1,6 +1,6 @@
 # Page replacement and the TLB
 
-Run `make` then `09-page-replacement/compare.sh` from the repository root. The [script](compare.sh) replays 12 requests against the same [two-process simulator](../08-virtual-memory/) with ten virtual pages, two frames and two translation lookaside buffer (TLB) entries.
+Run `make` then `page-replacement/compare.sh` from the repository root. The [script](compare.sh) replays 12 requests against the same [two-process simulator](../virtual-memory/) with ten virtual pages, two frames and two translation lookaside buffer (TLB) entries.
 
 | Policy | Hits | Faults | Dirty evictions | Disk accesses |
 |---|---:|---:|---:|---:|

@@ -28,7 +28,7 @@ sequenceDiagram
     M->>M: Mark writes dirty and update counters
 ```
 
-The [pager](pager.c) creates a temporary file and maps the [page table](../include/paging.h) before forking the [MMU](mmu.c). Both processes block the request and reply signals before starting. An early reply stays pending until the MMU waits for it. Hits require no signal. The pager reaps its child and reports disk reads and dirty evictions. See [replacement policies](../09-page-replacement/) to compare the same trace.
+The [pager](pager.c) creates a temporary file and maps the [page table](../include/paging.h) before forking the [MMU](mmu.c). Both processes block the request and reply signals before starting. An early reply stays pending until the MMU waits for it. Hits require no signal. The pager reaps its child and reports disk reads and dirty evictions. See [replacement policies](../page-replacement/) to compare the same trace.
 
 ## Resident memory
 

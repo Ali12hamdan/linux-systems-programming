@@ -3,9 +3,9 @@
 Run `make` from the repository root. The [scheduler](scheduler.c) reads up to ten rows of **process ID, arrival tick, burst length** from [data.txt](data.txt). It sorts simultaneous arrivals by ID. The trace uses half-open intervals, so `[2,6)` means four ticks of work.
 
 ```sh
-./build/scheduler fcfs 06-scheduling/data.txt
-./build/scheduler sjf 06-scheduling/data.txt
-./build/scheduler rr 06-scheduling/data.txt 2
+./build/scheduler fcfs scheduling/data.txt
+./build/scheduler sjf scheduling/data.txt
+./build/scheduler rr scheduling/data.txt 2
 ```
 
 | Policy | Mean turnaround | Mean waiting | Mean response |
@@ -21,11 +21,11 @@ Turnaround measures arrival to completion. Waiting subtracts the burst from turn
 ## Watch the workers
 
 ```sh
-./build/scheduler rr 06-scheduling/data.txt 2 --tick-ms 50
+./build/scheduler rr scheduling/data.txt 2 --tick-ms 50
 ```
 
 By default the model advances without sleeping. With `--tick-ms` each active tick takes the chosen number of milliseconds. Idle gaps still advance instantly. Each job gets a [child process](worker.c) that counts triangular numbers. The scheduler suspends and resumes the same PID across slices, then terminates and reaps it. Counts vary with the CPU and starting value. Scheduling metrics depend only on the workload and policy.
 
 ## Control an agent from another terminal
 
-Run `./build/agent build/agent.pid 06-scheduling/text.txt` in one terminal and `./build/controller build/agent.pid` in another. The [agent](agent.c) prints the file at startup. The [controller](controller.c) accepts `read` to reload it, `stop` and `continue` to suspend and resume, and `exit` to shut down both processes. Ctrl+C in the controller also requests shutdown. The local PID file is locked while the agent is running.
+Run `./build/agent build/agent.pid scheduling/text.txt` in one terminal and `./build/controller build/agent.pid` in another. The [agent](agent.c) prints the file at startup. The [controller](controller.c) accepts `read` to reload it, `stop` and `continue` to suspend and resume, and `exit` to shut down both processes. Ctrl+C in the controller also requests shutdown. The local PID file is locked while the agent is running.

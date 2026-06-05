@@ -3,9 +3,9 @@
 Run from the repository root with Bash and GNU core utilities.
 
 ```sh
-01-shell/compilers.sh
-01-shell/history.sh
-DELAY=0 01-shell/snapshot.sh
+shell-tools/compilers.sh
+shell-tools/history.sh
+DELAY=0 shell-tools/snapshot.sh
 make hello && ./build/hello
 ```
 

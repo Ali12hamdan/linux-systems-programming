@@ -11,7 +11,7 @@ for dir in /dev /etc; do
     echo "$dir"
     find "$dir" -mindepth 1 -maxdepth 1 -printf '%y\n' | sort | uniq -c
 done
-cp "$root/01-shell/hello.c" .
+cp "$root/shell-tools/hello.c" .
 cc hello.c -o hello
 file hello.c hello
 sed -i 's/Hello world!/Привет, мир!/' hello.c

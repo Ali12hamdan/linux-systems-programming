@@ -6,7 +6,7 @@ from pathlib import Path
 
 from support import ROOT, run
 
-SHELL = ROOT / "01-shell"
+SHELL = ROOT / "shell-tools"
 
 
 class ShellTools(unittest.TestCase):

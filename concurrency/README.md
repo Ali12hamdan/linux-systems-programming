@@ -4,7 +4,7 @@ Run `make` from the repository root first.
 
 ```sh
 printf 'hello\n' | ./build/channel
-printf 'alpha\nbeta\n' | 05-ipc-threads/broadcast.sh 3
+printf 'alpha\nbeta\n' | concurrency/broadcast.sh 3
 ./build/greetings 3
 ./build/primes_static 10000 4
 ./build/primes_mutex 10000 4
@@ -18,7 +18,7 @@ printf 'alpha\nbeta\n' | 05-ipc-threads/broadcast.sh 3
 
 [Static partitioning](primes_static.c) divides the range into disjoint intervals and sums private counts. The [mutex version](primes_mutex.c) claims one candidate at a time under a lock, tests it outside the lock and locks again to record a prime.
 
-Run `05-ipc-threads/benchmark.sh` to repeat this comparison, or pass a smaller upper bound for a quick run. All ten runs below returned **664,579** primes. Times are elapsed seconds for one run per configuration on x86-64 Linux, GCC 13.3 with `-O2` and 12 available logical CPUs.
+Run `concurrency/benchmark.sh` to repeat this comparison, or pass a smaller upper bound for a quick run. All ten runs below returned **664,579** primes. Times are elapsed seconds for one run per configuration on x86-64 Linux, GCC 13.3 with `-O2` and 12 available logical CPUs.
 
 | Threads | Static | Mutex |
 |---:|---:|---:|

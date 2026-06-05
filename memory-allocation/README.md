@@ -5,8 +5,8 @@
 Run `make` at the repository root, then compare these two runs.
 
 ```sh
-./build/allocator 07-memory/queries.txt 24
-./build/allocator 07-memory/queries.txt
+./build/allocator memory-allocation/queries.txt 24
+./build/allocator memory-allocation/queries.txt
 ```
 
 The [query file](queries.txt) contains `allocate ID SIZE` and `clear ID` operations followed by `end`. A nonzero ID labels occupied cells. The [allocator](allocator.c) resets memory and replays the same queries for each policy.

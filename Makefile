@@ -10,7 +10,7 @@ PROGRAMS += scheduler worker agent controller
 PROGRAMS += allocator mmap_text mapping rss pager
 PROGRAMS += monitor links list_root tinyfs
 
-VPATH = $(wildcard [0-9][0-9]-*)
+VPATH := $(sort $(dir $(wildcard */*.c)))
 BINS = $(addprefix build/,$(PROGRAMS))
 PAGING = build/pager.o build/mmu.o build/replacement.o build/tlb.o
 

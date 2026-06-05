@@ -5,7 +5,7 @@
 Run `make` from the repository root. Start with a new image path for the first command. The second invocation reopens the same image.
 
 ```sh
-./build/tinyfs build/demo.img < 11-filesystems/commands.txt
+./build/tinyfs build/demo.img < filesystems/commands.txt
 printf 'L\nR notes 1\n' | ./build/tinyfs build/demo.img
 ```
 
@@ -35,6 +35,6 @@ Use whitespace-free names without slashes. If no image path is supplied on the c
 
 ## The same program with two different roots
 
-`11-filesystems/root_demo.sh` creates a temporary 50 MiB ext4 image and inspects its root with `debugfs`. It also runs [list_root.c](list_root.c) on the host. This path needs `mkfs.ext4` and `debugfs` from e2fsprogs, plus `ldd` and `mountpoint`. It runs without sudo.
+`filesystems/root_demo.sh` creates a temporary 50 MiB ext4 image and inspects its root with `debugfs`. It also runs [list_root.c](list_root.c) on the host. This path needs `mkfs.ext4` and `debugfs` from e2fsprogs, plus `ldd` and `mountpoint`. It runs without sudo.
 
 [The script](root_demo.sh) has an optional `--mount` mode for a disposable Linux environment with loop devices and sudo. It mounts the new image read-only, runs the listing program under `chroot`, then unmounts and cleans up. The [original output](original-roots.txt) shows the difference. Inside the image, `/` contained only the staged files, libraries, tools and filesystem entries. Outside it, the same program saw the host directory tree. The staged tools now live under `/bin`.

@@ -12,7 +12,7 @@ class TinyFS(unittest.TestCase):
         self.image = Path(tmp.name) / "disk"
 
     def test_restart(self):
-        commands = (ROOT / "11-filesystems/commands.txt").read_text()
+        commands = (ROOT / "filesystems/commands.txt").read_text()
         run("tinyfs", stdin=f"{self.image}\n{commands}")
         self.assertEqual(self.image.stat().st_size, 128 * 1024)
         self.assertEqual(run("tinyfs", self.image, stdin="L\nR notes 1\n"),

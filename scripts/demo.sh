@@ -13,7 +13,7 @@ done
 
 printf '\n2. Replay seven jobs on one CPU\n'
 for policy in fcfs sjf rr; do
-    args=("$policy" 06-scheduling/data.txt)
+    args=("$policy" scheduling/data.txt)
     if [[ $policy == rr ]]; then args+=(2); fi
     printf '   %-7s ' "$policy"
     ./build/scheduler "${args[@]}" | tail -n 1
@@ -23,6 +23,6 @@ printf '\n3. Evict a dirty page with only one frame\n'
 ./build/pager 5 1 aging --tlb W0 R0 R1
 
 printf '\n4. Open a filesystem image in two separate processes\n'
-./build/tinyfs "$work/disk.img" < 11-filesystems/commands.txt
+./build/tinyfs "$work/disk.img" < filesystems/commands.txt
 echo 'Reopening the image'
 printf 'L\nR notes 1\n' | ./build/tinyfs "$work/disk.img"

@@ -6,7 +6,7 @@ From the repository root, run `make` and try these experiments.
 ./build/siblings
 ./build/dot_product 7
 ./build/fork_tree 3 0
-04-processes/observe.sh
+processes/observe.sh
 ./build/shell
 ```
 

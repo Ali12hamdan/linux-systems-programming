@@ -8,7 +8,7 @@ class ThreadsAndPipes(unittest.TestCase):
         self.assertEqual(run("channel", stdin="hello\n"), "hello\n")
 
     def test_broadcast(self):
-        script = ROOT / "05-ipc-threads/broadcast.sh"
+        script = ROOT / "concurrency/broadcast.sh"
         out = run(script, 3, stdin="alpha\nbeta\n")
         for i in range(1, 4):
             self.assertEqual([line for line in out.splitlines() if line.startswith(f"[{i}]")],

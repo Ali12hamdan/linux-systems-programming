@@ -7,7 +7,7 @@ from support import ROOT, run
 
 class Memory(unittest.TestCase):
     def test_fragmentation(self):
-        out = run("allocator", ROOT / "07-memory/queries.txt", 24)
+        out = run("allocator", ROOT / "memory-allocation/queries.txt", 24)
         self.assertIn("id=5 offset=0", out)
         self.assertIn("id=5 offset=8", out)
         self.assertIn("id=5 offset=14", out)

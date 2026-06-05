@@ -6,7 +6,7 @@ from support import ROOT, run
 
 class Events(unittest.TestCase):
     def test_links_and_events(self):
-        out = run(ROOT / "10-file-events/demo.sh")
+        out = run(ROOT / "file-events/demo.sh")
         inodes = re.findall(r"Hard link: .* inode=(\d+)", out)
         self.assertEqual(len(inodes), 3)
         self.assertEqual(len(set(inodes)), 1)
