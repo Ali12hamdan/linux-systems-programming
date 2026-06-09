@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root=$(cd "$(dirname "$0")/.." && pwd)
-export LC_ALL=C
-TIMEFORMAT='elapsed %3R seconds'
-for strategy in static mutex; do
-    for threads in 1 2 4 10 100; do
-        printf '%-6s %3d threads  ' "$strategy" "$threads"
-        { time "$root/build/primes_$strategy" "${1:-10000000}" "$threads"; } 2>&1
-    done
-done
+cd "$(dirname "$0")/.."
+python3 concurrency/benchmark.py "${1:-10000000}" --runs "${2:-5}"
+python3 concurrency/chart.py build/primes.csv build/prime-times.svg
+echo 'Wrote build/primes.csv and build/prime-times.svg'

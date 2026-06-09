@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="474" viewBox="0 0 960 474" role="img" aria-labelledby="title description">
+<title id="title">Time to count primes below 10,000,000</title>
+<desc id="description">Median elapsed time over 5 runs, with minimum and maximum marked. Shorter bars are faster.</desc>
+<style>text { font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }.number { font-family: monospace; font-size: 17px; }</style>
+<rect width="100%" height="100%" rx="14" fill="#101c2c"/>
+<text x="34" y="46" font-size="25" font-weight="bold" fill="#f3f7ff">Counting 664,579 primes below 10,000,000</text>
+<text x="34" y="78" fill="#bdcada" font-size="17">Median elapsed time · 5 runs per setting · whiskers show the full range</text>
+<rect x="706" y="32" width="15" height="15" rx="3" fill="#57dcbe"/><text x="729" y="46" fill="#f1f5ff" font-size="17">Static</text>
+<rect x="819" y="32" width="15" height="15" rx="3" fill="#a5b4ff"/><text x="842" y="46" fill="#f1f5ff" font-size="17">Mutex</text>
+<path d="M34 102H926" stroke="#304053"/><text x="34" y="142" fill="#f1f5ff" font-size="17">1 thread</text>
+<rect x="149" y="116" width="612.25" height="16" rx="3" fill="#57dcbe"/><path d="M751.37 124H768.61M751.37 119v10M768.61 119v10" stroke="#e8eef9" stroke-width="2"/><circle cx="761.25" cy="124" r="4" fill="#101c2c" stroke="#57dcbe" stroke-width="2"/><text class="number" x="926" y="130" text-anchor="end" fill="#57dcbe">2.445 s</text>
+<rect x="149" y="140" width="632.46" height="16" rx="3" fill="#a5b4ff"/><path d="M747.79 148H791.00M747.79 143v10M791.00 143v10" stroke="#e8eef9" stroke-width="2"/><circle cx="781.46" cy="148" r="4" fill="#101c2c" stroke="#a5b4ff" stroke-width="2"/><text class="number" x="926" y="154" text-anchor="end" fill="#a5b4ff">2.526 s</text>
+<path d="M34 172H926" stroke="#304053"/><text x="34" y="212" fill="#f1f5ff" font-size="17">2 threads</text>
+<rect x="149" y="186" width="395.49" height="16" rx="3" fill="#57dcbe"/><path d="M539.68 194H555.77M539.68 189v10M555.77 189v10" stroke="#e8eef9" stroke-width="2"/><circle cx="544.49" cy="194" r="4" fill="#101c2c" stroke="#57dcbe" stroke-width="2"/><text class="number" x="926" y="200" text-anchor="end" fill="#57dcbe">1.579 s</text>
+<rect x="149" y="210" width="343.64" height="16" rx="3" fill="#a5b4ff"/><path d="M479.08 218H496.66M479.08 213v10M496.66 213v10" stroke="#e8eef9" stroke-width="2"/><circle cx="492.64" cy="218" r="4" fill="#101c2c" stroke="#a5b4ff" stroke-width="2"/><text class="number" x="926" y="224" text-anchor="end" fill="#a5b4ff">1.372 s</text>
+<path d="M34 242H926" stroke="#304053"/><text x="34" y="282" fill="#f1f5ff" font-size="17">4 threads</text>
+<rect x="149" y="256" width="273.25" height="16" rx="3" fill="#57dcbe"/><path d="M393.98 264H440.59M393.98 259v10M440.59 259v10" stroke="#e8eef9" stroke-width="2"/><circle cx="422.25" cy="264" r="4" fill="#101c2c" stroke="#57dcbe" stroke-width="2"/><text class="number" x="926" y="270" text-anchor="end" fill="#57dcbe">1.091 s</text>
+<rect x="149" y="280" width="272.40" height="16" rx="3" fill="#a5b4ff"/><path d="M416.92 288H434.14M416.92 283v10M434.14 283v10" stroke="#e8eef9" stroke-width="2"/><circle cx="421.40" cy="288" r="4" fill="#101c2c" stroke="#a5b4ff" stroke-width="2"/><text class="number" x="926" y="294" text-anchor="end" fill="#a5b4ff">1.088 s</text>
+<path d="M34 312H926" stroke="#304053"/><text x="34" y="352" fill="#f1f5ff" font-size="17">10 threads</text>
+<rect x="149" y="326" width="160.39" height="16" rx="3" fill="#57dcbe"/><path d="M299.46 334H316.44M299.46 329v10M316.44 329v10" stroke="#e8eef9" stroke-width="2"/><circle cx="309.39" cy="334" r="4" fill="#101c2c" stroke="#57dcbe" stroke-width="2"/><text class="number" x="926" y="340" text-anchor="end" fill="#57dcbe">0.641 s</text>
+<rect x="149" y="350" width="411.80" height="16" rx="3" fill="#a5b4ff"/><path d="M545.83 358H573.33M545.83 353v10M573.33 353v10" stroke="#e8eef9" stroke-width="2"/><circle cx="560.80" cy="358" r="4" fill="#101c2c" stroke="#a5b4ff" stroke-width="2"/><text class="number" x="926" y="364" text-anchor="end" fill="#a5b4ff">1.645 s</text>
+<path d="M34 382H926" stroke="#304053"/><text x="34" y="422" fill="#f1f5ff" font-size="17">100 threads</text>
+<rect x="149" y="396" width="135.48" height="16" rx="3" fill="#57dcbe"/><path d="M280.32 404H285.09M280.32 399v10M285.09 399v10" stroke="#e8eef9" stroke-width="2"/><circle cx="284.48" cy="404" r="4" fill="#101c2c" stroke="#57dcbe" stroke-width="2"/><text class="number" x="926" y="410" text-anchor="end" fill="#57dcbe">0.541 s</text>
+<rect x="149" y="420" width="406.66" height="16" rx="3" fill="#a5b4ff"/><path d="M541.28 428H570.01M541.28 423v10M570.01 423v10" stroke="#e8eef9" stroke-width="2"/><circle cx="555.66" cy="428" r="4" fill="#101c2c" stroke="#a5b4ff" stroke-width="2"/><text class="number" x="926" y="434" text-anchor="end" fill="#a5b4ff">1.624 s</text>
+</svg>

@@ -14,7 +14,7 @@ VPATH := $(sort $(dir $(wildcard */*.c)))
 BINS = $(addprefix build/,$(PROGRAMS))
 PAGING = build/pager.o build/mmu.o build/replacement.o build/tlb.o
 
-.PHONY: all clean demo test $(PROGRAMS)
+.PHONY: all clean demo test benchmark $(PROGRAMS)
 all: $(BINS)
 
 $(PROGRAMS): %: build/%
@@ -37,6 +37,11 @@ build:
 
 demo: all
 	@./scripts/demo.sh
+
+LIMIT ?= 10000000
+RUNS ?= 5
+benchmark: build/primes_static build/primes_mutex
+	@./concurrency/benchmark.sh $(LIMIT) $(RUNS)
 
 test: all
 	@for script in */*.sh; do bash -n "$$script" || exit 1; done
