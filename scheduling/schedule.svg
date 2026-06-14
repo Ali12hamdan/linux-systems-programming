@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="302" viewBox="0 0 960 302" role="img" aria-labelledby="title description">
+<title id="title">CPU scheduling for seven jobs on a single core</title>
+<desc id="description">Each number identifies a job. First come and shortest job run each job to completion. Round robin rotates jobs every two ticks.</desc>
+<style>text { font-family: system-ui, sans-serif; font-variant-numeric: tabular-nums; }.id { font-size: 15px; fill: #101c2c; text-anchor: middle; font-weight: bold; }</style>
+<rect width="100%" height="100%" rx="14" fill="#101c2c"/>
+<text x="30" y="43" fill="#f3f7ff" font-size="24" font-weight="bold">One CPU · seven jobs</text>
+<text x="930" y="42" text-anchor="end" fill="#bdcada" font-size="17">Job ID inside each slice · time in ticks</text>
+<path d="M178.0 91V278" stroke="#324356"/><text x="178.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">0</text>
+<path d="M272.0 91V278" stroke="#324356"/><text x="272.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">4</text>
+<path d="M366.0 91V278" stroke="#324356"/><text x="366.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">8</text>
+<path d="M460.0 91V278" stroke="#324356"/><text x="460.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">12</text>
+<path d="M554.0 91V278" stroke="#324356"/><text x="554.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">16</text>
+<path d="M648.0 91V278" stroke="#324356"/><text x="648.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">20</text>
+<path d="M742.0 91V278" stroke="#324356"/><text x="742.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">24</text>
+<path d="M836.0 91V278" stroke="#324356"/><text x="836.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">28</text>
+<path d="M930.0 91V278" stroke="#324356"/><text x="930.0" y="80" fill="#bdcada" text-anchor="middle" font-size="16">32</text>
+<text x="30" y="128" fill="#f3f7ff" font-size="18">First come</text>
+<rect x="179.0" y="101" width="45.0" height="42" rx="4" fill="#9dadbf"><title>idle from 0 to 2</title></rect><text class="id" x="201.5" y="127">idle</text>
+<rect x="226.0" y="101" width="92.0" height="42" rx="4" fill="#57dcbe"><title>4 from 2 to 6</title></rect><text class="id" x="272.0" y="127">4</text>
+<rect x="320.0" y="101" width="186.0" height="42" rx="4" fill="#f897b3"><title>3 from 6 to 14</title></rect><text class="id" x="413.0" y="127">3</text>
+<rect x="508.0" y="101" width="21.5" height="42" rx="4" fill="#f7de83"><title>5 from 14 to 15</title></rect><text class="id" x="518.8" y="127">5</text>
+<rect x="531.5" y="101" width="45.0" height="42" rx="4" fill="#88bcff"><title>0 from 15 to 17</title></rect><text class="id" x="554.0" y="127">0</text>
+<rect x="578.5" y="101" width="139.0" height="42" rx="4" fill="#adadff"><title>1 from 17 to 23</title></rect><text class="id" x="648.0" y="127">1</text>
+<rect x="719.5" y="101" width="139.0" height="42" rx="4" fill="#70d5ec"><title>6 from 23 to 29</title></rect><text class="id" x="789.0" y="127">6</text>
+<rect x="860.5" y="101" width="68.5" height="42" rx="4" fill="#ffc589"><title>2 from 29 to 32</title></rect><text class="id" x="894.8" y="127">2</text>
+<text x="30" y="192" fill="#f3f7ff" font-size="18">Shortest job</text>
+<rect x="179.0" y="165" width="45.0" height="42" rx="4" fill="#9dadbf"><title>idle from 0 to 2</title></rect><text class="id" x="201.5" y="191">idle</text>
+<rect x="226.0" y="165" width="92.0" height="42" rx="4" fill="#57dcbe"><title>4 from 2 to 6</title></rect><text class="id" x="272.0" y="191">4</text>
+<rect x="320.0" y="165" width="21.5" height="42" rx="4" fill="#f7de83"><title>5 from 6 to 7</title></rect><text class="id" x="330.8" y="191">5</text>
+<rect x="343.5" y="165" width="45.0" height="42" rx="4" fill="#88bcff"><title>0 from 7 to 9</title></rect><text class="id" x="366.0" y="191">0</text>
+<rect x="390.5" y="165" width="139.0" height="42" rx="4" fill="#adadff"><title>1 from 9 to 15</title></rect><text class="id" x="460.0" y="191">1</text>
+<rect x="531.5" y="165" width="139.0" height="42" rx="4" fill="#70d5ec"><title>6 from 15 to 21</title></rect><text class="id" x="601.0" y="191">6</text>
+<rect x="672.5" y="165" width="68.5" height="42" rx="4" fill="#ffc589"><title>2 from 21 to 24</title></rect><text class="id" x="706.8" y="191">2</text>
+<rect x="743.0" y="165" width="186.0" height="42" rx="4" fill="#f897b3"><title>3 from 24 to 32</title></rect><text class="id" x="836.0" y="191">3</text>
+<text x="30" y="256" fill="#f3f7ff" font-size="18">RR · 2 ticks</text>
+<rect x="179.0" y="229" width="45.0" height="42" rx="4" fill="#9dadbf"><title>idle from 0 to 2</title></rect><text class="id" x="201.5" y="255">idle</text>
+<rect x="226.0" y="229" width="45.0" height="42" rx="4" fill="#57dcbe"><title>4 from 2 to 4</title></rect><text class="id" x="248.5" y="255">4</text>
+<rect x="273.0" y="229" width="45.0" height="42" rx="4" fill="#f897b3"><title>3 from 4 to 6</title></rect><text class="id" x="295.5" y="255">3</text>
+<rect x="320.0" y="229" width="21.5" height="42" rx="4" fill="#f7de83"><title>5 from 6 to 7</title></rect><text class="id" x="330.8" y="255">5</text>
+<rect x="343.5" y="229" width="45.0" height="42" rx="4" fill="#57dcbe"><title>4 from 7 to 9</title></rect><text class="id" x="366.0" y="255">4</text>
+<rect x="390.5" y="229" width="45.0" height="42" rx="4" fill="#88bcff"><title>0 from 9 to 11</title></rect><text class="id" x="413.0" y="255">0</text>
+<rect x="437.5" y="229" width="45.0" height="42" rx="4" fill="#f897b3"><title>3 from 11 to 13</title></rect><text class="id" x="460.0" y="255">3</text>
+<rect x="484.5" y="229" width="45.0" height="42" rx="4" fill="#adadff"><title>1 from 13 to 15</title></rect><text class="id" x="507.0" y="255">1</text>
+<rect x="531.5" y="229" width="45.0" height="42" rx="4" fill="#70d5ec"><title>6 from 15 to 17</title></rect><text class="id" x="554.0" y="255">6</text>
+<rect x="578.5" y="229" width="45.0" height="42" rx="4" fill="#f897b3"><title>3 from 17 to 19</title></rect><text class="id" x="601.0" y="255">3</text>
+<rect x="625.5" y="229" width="45.0" height="42" rx="4" fill="#adadff"><title>1 from 19 to 21</title></rect><text class="id" x="648.0" y="255">1</text>
+<rect x="672.5" y="229" width="45.0" height="42" rx="4" fill="#70d5ec"><title>6 from 21 to 23</title></rect><text class="id" x="695.0" y="255">6</text>
+<rect x="719.5" y="229" width="45.0" height="42" rx="4" fill="#f897b3"><title>3 from 23 to 25</title></rect><text class="id" x="742.0" y="255">3</text>
+<rect x="766.5" y="229" width="45.0" height="42" rx="4" fill="#ffc589"><title>2 from 25 to 27</title></rect><text class="id" x="789.0" y="255">2</text>
+<rect x="813.5" y="229" width="45.0" height="42" rx="4" fill="#adadff"><title>1 from 27 to 29</title></rect><text class="id" x="836.0" y="255">1</text>
+<rect x="860.5" y="229" width="45.0" height="42" rx="4" fill="#70d5ec"><title>6 from 29 to 31</title></rect><text class="id" x="883.0" y="255">6</text>
+<rect x="907.5" y="229" width="21.5" height="42" rx="4" fill="#ffc589"><title>2 from 31 to 32</title></rect><text class="id" x="918.2" y="255">2</text>
+</svg>

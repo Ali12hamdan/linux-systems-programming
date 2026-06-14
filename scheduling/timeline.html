@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CPU scheduling · Linux systems programming</title>
+<style>
+:root {
+    color-scheme: dark;
+    font: 16px/1.5 system-ui, sans-serif;
+    background: #101c2c;
+    color: #f3f7ff;
+    --line: #304158;
+    --muted: #bdcada;
+    --accent: #57dcbe;
+    --label: 11rem;
+}
+* { box-sizing: border-box }
+body { margin: 0; font-variant-numeric: tabular-nums }
+main { margin: auto; max-width: 1140px; padding: 3rem 4% }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(1.7rem, 4vw, 2.8rem); line-height: 1.15; letter-spacing: -.035em }
+h2 { font-size: 1.25rem }
+p { color: var(--muted) }
+.eyebrow { color: var(--accent); letter-spacing: .14em; font-weight: 650; font-size: .79rem; margin-bottom: .65rem }
+header, .bar, .controls, label { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem }
+header, .bar { justify-content: space-between }
+header p { margin-top: .6rem }
+.controls { margin: 2rem 0 1.5rem; gap: 1rem }
+button, select {
+    background: #1d3047;
+    border: 1px solid #42556f;
+    color: inherit;
+    border-radius: .45rem;
+    padding: .5rem .85rem;
+    font: inherit;
+    cursor: pointer;
+    min-height: 44px;
+}
+:focus-visible { outline: 3px solid #ffdc7e; outline-offset: 3px }
+button:hover, select:hover { border-color: var(--accent) }
+#play { background: var(--accent); color: #101c2c; border: 0; font-weight: 700; min-width: 5.3rem }
+label { color: var(--muted); font-size: .93rem }
+input { accent-color: var(--accent); min-height: 36px; margin: 0; cursor: pointer }
+#seek { flex: 1; min-width: 4rem }
+output, select { color: #f3f7ff; font-weight: 600 }
+#clock { min-width: 6rem; text-align: right }
+#quantum { width: 7rem }
+.track { display: grid; grid-template-columns: var(--label) minmax(0, 1fr); align-items: center; margin: 1.5rem 0 }
+.track p { font-size: .85rem }
+.track strong { font-weight: 600 }
+.rail { display: flex; position: relative; height: 3rem; cursor: crosshair }
+.slice { display: grid; place-items: center; color: #101c2c; font-weight: 700; border-radius: 6px; box-shadow: inset 0 0 0 1px #101c2c }
+.slice.dim { opacity: .35 }
+.rail::after {
+    content: ""; height: calc(100% + 10px); top: -5px; width: 2px; position: absolute;
+    left: var(--cursor); transform: translateX(-1px);
+    background: linear-gradient(white 14%, #ffffff60 14% 86%, white 86%); pointer-events: none;
+}
+#axis { margin-left: var(--label); position: relative; height: 1.25rem; color: var(--muted); font-size: .8rem }
+#axis span { position: absolute; transform: translateX(-50%) }
+#axis + .track { margin-top: .4rem }
+#current { color: var(--accent); font-size: .96rem }
+.bar { border-top: 1px solid var(--line); margin-top: 2rem; padding: 1.4rem 0 .75rem }
+table { width: 100%; border-collapse: collapse; text-align: right }
+td, th { padding: .6rem .5rem; border-bottom: 1px solid var(--line) }
+th { color: var(--muted); font-weight: 500; font-size: .9rem }
+th:first-child { text-align: left; padding-left: 0 }
+td:last-child, th:last-child { padding-right: 0 }
+tbody button { min-width: 4.5rem; font-weight: 700; color: #101c2c; border: none; padding: .35rem; min-height: 36px }
+button[aria-pressed=true] { outline: 2px solid white; outline-offset: 2px }
+tr.selected { background: #1b2c42 }
+tfoot th, tfoot td { color: var(--accent); font-weight: 700; font-size: 1rem }
+.foot { font-size: .9rem; margin-top: 1rem }
+@media(max-width: 720px) {
+    :root { --label: 0px }
+    main { padding: 1.5rem 4% }
+    header { position: relative }
+    #reset { position: absolute; top: -.5rem; right: 0; min-height: 36px; font-size: .9rem; padding: .3rem .6rem }
+    .eyebrow { margin-bottom: 1rem }
+    .track { display: block; margin: 1rem 0 }
+    .track div:first-child { display: flex; align-items: baseline; gap: .65rem; flex-wrap: wrap }
+    .rail { margin-top: .4rem }
+    .track p { font-size: .77rem }
+    .slice { font-size: clamp(.69rem, 3.2vw, .95rem); border-radius: 3px }
+    td, th { font-size: .82rem; padding: .35rem .15rem }
+    .controls { gap: .6rem; margin: 1.25rem 0 .5rem }
+    .controls label { width: 100% }
+    #quantum { flex: 1 }
+    .input-col { display: none }
+    #current { font-size: .85rem }
+    tbody button { min-width: 3.2rem; min-height: 44px }
+    .bar { margin-top: 1rem }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+    <div>
+        <div class="eyebrow">CPU SCHEDULING</div>
+        <h1>One workload, three schedules</h1>
+        <p>One core · seven jobs · each number identifies the running job.</p>
+    </div>
+    <button id="reset">Reset</button>
+</header>
+<div class="controls">
+    <button id="play">Play</button>
+    <input id="seek" type="range" min="0" value="6" aria-label="Inspect tick">
+    <output id="clock" for="seek"></output>
+    <label>RR quantum <input id="quantum" type="range" min="1" value="2"> <output id="q" for="quantum"></output></label>
+</div>
+<section id="tracks" aria-label="CPU execution timelines"></section>
+<p id="current"></p>
+<div class="bar">
+    <h2>Job comparison</h2>
+    <label>Measure
+        <select id="measure">
+            <option value="5">Response time</option>
+            <option value="4">Waiting time</option>
+            <option value="3">Turnaround time</option>
+        </select>
+    </label>
+</div>
+<table>
+    <thead><tr><th>Job</th><th class="input-col">Arrival</th><th class="input-col">Burst</th>
+        <th>First come</th><th>Shortest job</th><th>Round robin</th></tr></thead>
+    <tbody></tbody>
+    <tfoot></tfoot>
+</table>
+<p class="foot">Select a job ID to highlight its slices. All times are in ticks.
+    <span id="definition"></span></p>
+</main>
+<script id="traces" type="application/json">
+{"colors":["#88bcff","#adadff","#ffc589","#f897b3","#57dcbe","#f7de83","#70d5ec"],"runs":{"fcfs":{"segments":[[0,2,-1],[2,6,4],[6,14,3],[14,15,5],[15,17,0],[17,23,1],[23,29,6],[29,32,2]],"jobs":{"4":[2,4,6,4,0,0],"3":[3,8,14,11,3,3],"5":[3,1,15,12,11,11],"0":[5,2,17,12,10,10],"1":[7,6,23,16,10,10],"6":[10,6,29,19,13,13],"2":[20,3,32,12,9,9]}},"sjf":{"segments":[[0,2,-1],[2,6,4],[6,7,5],[7,9,0],[9,15,1],[15,21,6],[21,24,2],[24,32,3]],"jobs":{"4":[2,4,6,4,0,0],"3":[3,8,32,29,21,21],"5":[3,1,7,4,3,3],"0":[5,2,9,4,2,2],"1":[7,6,15,8,2,2],"6":[10,6,21,11,5,5],"2":[20,3,24,4,1,1]}},"rr1":{"segments":[[0,2,-1],[2,3,4],[3,4,3],[4,5,5],[5,6,4],[6,7,3],[7,8,0],[8,9,4],[9,10,1],[10,11,3],[11,12,0],[12,13,4],[13,14,6],[14,15,1],[15,16,3],[16,17,6],[17,18,1],[18,19,3],[19,20,6],[20,21,1],[21,22,3],[22,23,2],[23,24,6],[24,25,1],[25,26,3],[26,27,2],[27,28,6],[28,29,1],[29,30,3],[30,31,2],[31,32,6]],"jobs":{"4":[2,4,13,11,7,0],"3":[3,8,30,27,19,0],"5":[3,1,5,2,1,1],"0":[5,2,12,7,5,2],"1":[7,6,29,22,16,2],"6":[10,6,32,22,16,3],"2":[20,3,31,11,8,2]}},"rr2":{"segments":[[0,2,-1],[2,4,4],[4,6,3],[6,7,5],[7,9,4],[9,11,0],[11,13,3],[13,15,1],[15,17,6],[17,19,3],[19,21,1],[21,23,6],[23,25,3],[25,27,2],[27,29,1],[29,31,6],[31,32,2]],"jobs":{"4":[2,4,9,7,3,0],"3":[3,8,25,22,14,1],"5":[3,1,7,4,3,3],"0":[5,2,11,6,4,4],"1":[7,6,29,22,16,6],"6":[10,6,31,21,15,5],"2":[20,3,32,12,9,5]}},"rr3":{"segments":[[0,2,-1],[2,5,4],[5,8,3],[8,9,5],[9,11,0],[11,12,4],[12,15,1],[15,18,3],[18,21,6],[21,24,1],[24,26,3],[26,29,2],[29,32,6]],"jobs":{"4":[2,4,12,10,6,0],"3":[3,8,26,23,15,2],"5":[3,1,9,6,5,5],"0":[5,2,11,6,4,4],"1":[7,6,24,17,11,5],"6":[10,6,32,22,16,8],"2":[20,3,29,9,6,6]}},"rr4":{"segments":[[0,2,-1],[2,6,4],[6,10,3],[10,11,5],[11,13,0],[13,17,1],[17,21,6],[21,25,3],[25,27,1],[27,30,2],[30,32,6]],"jobs":{"4":[2,4,6,4,0,0],"3":[3,8,25,22,14,3],"5":[3,1,11,8,7,7],"0":[5,2,13,8,6,6],"1":[7,6,27,20,14,6],"6":[10,6,32,22,16,7],"2":[20,3,30,10,7,7]}},"rr5":{"segments":[[0,2,-1],[2,6,4],[6,11,3],[11,12,5],[12,14,0],[14,19,1],[19,24,6],[24,27,3],[27,28,1],[28,31,2],[31,32,6]],"jobs":{"4":[2,4,6,4,0,0],"3":[3,8,27,24,16,3],"5":[3,1,12,9,8,8],"0":[5,2,14,9,7,7],"1":[7,6,28,21,15,7],"6":[10,6,32,22,16,9],"2":[20,3,31,11,8,8]}},"rr6":{"segments":[[0,2,-1],[2,6,4],[6,12,3],[12,13,5],[13,15,0],[15,21,1],[21,27,6],[27,29,3],[29,32,2]],"jobs":{"4":[2,4,6,4,0,0],"3":[3,8,29,26,18,3],"5":[3,1,13,10,9,9],"0":[5,2,15,10,8,8],"1":[7,6,21,14,8,8],"6":[10,6,27,17,11,11],"2":[20,3,32,12,9,9]}},"rr7":{"segments":[[0,2,-1],[2,6,4],[6,13,3],[13,14,5],[14,16,0],[16,22,1],[22,28,6],[28,29,3],[29,32,2]],"jobs":{"4":[2,4,6,4,0,0],"3":[3,8,29,26,18,3],"5":[3,1,14,11,10,10],"0":[5,2,16,11,9,9],"1":[7,6,22,15,9,9],"6":[10,6,28,18,12,12],"2":[20,3,32,12,9,9]}},"rr8":{"segments":[[0,2,-1],[2,6,4],[6,14,3],[14,15,5],[15,17,0],[17,23,1],[23,29,6],[29,32,2]],"jobs":{"4":[2,4,6,4,0,0],"3":[3,8,14,11,3,3],"5":[3,1,15,12,11,11],"0":[5,2,17,12,10,10],"1":[7,6,23,16,10,10],"6":[10,6,29,19,13,13],"2":[20,3,32,12,9,9]}}}}
+</script>
+<script>
+"use strict";
+const $ = selector => document.querySelector(selector);
+const {colors, runs} = JSON.parse($("#traces").textContent);
+const ids = Object.keys(runs.fcfs.jobs);
+const end = runs.fcfs.segments.at(-1)[1];
+const seek = $("#seek"), quantum = $("#quantum");
+seek.max = end - 1;
+quantum.max = Object.keys(runs).length - 2;
+const names = ["First come", "Shortest job", "Round robin"];
+const definitions = {
+    5: "Response measures arrival to first dispatch.",
+    4: "Waiting excludes time on the CPU.",
+    3: "Turnaround measures arrival to completion."
+};
+let timer = null, selected = null;
+
+function schedules() {
+    return [runs.fcfs, runs.sjf, runs["rr" + quantum.value]];
+}
+
+function inspect() {
+    const tick = +seek.value;
+    $("#clock").textContent = "Tick " + tick + " / " + end;
+    $("#tracks").style.setProperty("--cursor", (tick + .5) / end * 100 + "%");
+    const jobs = schedules().map(run => run.segments.find(([a, b]) => a <= tick && tick < b)[2]);
+    $("#current").textContent = ["FCFS", "SJF", "RR"].map((name, i) => name + " " +
+        (jobs[i] < 0 ? "idle" : "P" + jobs[i])).join("   ·   ");
+}
+
+function draw() {
+    const traces = schedules();
+    const metric = +$("#measure").value;
+    $("#q").textContent = quantum.value + (+quantum.value === 1 ? " tick" : " ticks");
+    $("#definition").textContent = definitions[metric];
+    const field = {5: "response", 4: "wait", 3: "turnaround"}[metric];
+    const means = traces.map(run =>
+        (ids.reduce((sum, id) => sum + run.jobs[id][metric], 0) / ids.length).toFixed(2));
+    const axis = Array.from({length: 9}, (_, i) => `<span style="left:${i/8*100}%">${end*i/8}</span>`).join("");
+    $("#tracks").innerHTML = `<div id="axis">${axis}</div>` + traces.map((run, i) => {
+        const slices = run.segments.map(([a, b, job]) => {
+            const color = job < 0 ? "#9dadbf" : colors[job % colors.length];
+            const dim = selected !== null && selected !== String(job);
+            return `<span class="slice ${dim ? 'dim' : ''}" style="width:${100*(b-a)/end}%;background:${color}"
+                title="${job < 0 ? 'Idle' : 'P'+job} [${a}, ${b})">${job < 0 ? '–' : job}</span>`;
+        }).join("");
+        return `<div class="track"><div><strong>${names[i]}</strong><p>${means[i]} ticks mean ${field}</p></div>
+            <div class="rail">${slices}</div></div>`;
+    }).join("");
+    $("tbody").innerHTML = ids.map(id => {
+        const [arrival, burst] = traces[0].jobs[id];
+        return `<tr class="${id === selected ? 'selected' : ''}"><th scope="row">
+            <button data-id="${id}" aria-pressed="${id === selected}" style="background:${colors[id % colors.length]}">P${id}</button>
+            </th><td class="input-col">${arrival}</td><td class="input-col">${burst}</td>
+            ${traces.map(run => `<td>${run.jobs[id][metric]}</td>`).join("")}</tr>`;
+    }).join("");
+    $("tfoot").innerHTML = `<tr><th scope="row">Mean</th><td class="input-col" colspan="2"></td>
+        ${means.map(value => `<td>${value}</td>`).join("")}</tr>`;
+    inspect();
+}
+
+function pause() {
+    clearInterval(timer);
+    timer = null;
+    $("#play").textContent = "Play";
+}
+
+$("#play").onclick = () => {
+    if (timer !== null) return pause();
+    if (+seek.value === end - 1) seek.value = 0;
+    $("#play").textContent = "Pause";
+    inspect();
+    timer = setInterval(() => {
+        seek.stepUp();
+        inspect();
+        if (+seek.value === end - 1) pause();
+    }, 500);
+};
+$("#tracks").onclick = event => {
+    const rail = event.target.closest(".rail");
+    if (!rail) return;
+    pause();
+    const box = rail.getBoundingClientRect();
+    seek.value = Math.floor(end * (event.clientX - box.left) / box.width);
+    inspect();
+};
+$("tbody").onclick = event => {
+    const id = event.target.dataset.id;
+    if (id === undefined) return;
+    selected = selected === id ? null : id;
+    draw();
+    $(`button[data-id="${id}"]`).focus({preventScroll:true});
+};
+$("#reset").onclick = () => {
+    pause();
+    selected = null;
+    seek.value = 6;
+    quantum.value = 2;
+    $("#measure").value = 5;
+    draw();
+};
+seek.oninput = () => { pause(); inspect(); };
+quantum.oninput = draw;
+$("#measure").onchange = draw;
+draw();
+</script>
+</body>
+</html>

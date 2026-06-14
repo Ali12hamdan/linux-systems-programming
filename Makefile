@@ -14,7 +14,7 @@ VPATH := $(sort $(dir $(wildcard */*.c)))
 BINS = $(addprefix build/,$(PROGRAMS))
 PAGING = build/pager.o build/mmu.o build/replacement.o build/tlb.o
 
-.PHONY: all clean demo test benchmark $(PROGRAMS)
+.PHONY: all clean demo test benchmark timeline $(PROGRAMS)
 all: $(BINS)
 
 $(PROGRAMS): %: build/%
@@ -37,6 +37,9 @@ build:
 
 demo: all
 	@./scripts/demo.sh
+
+timeline: build/scheduler
+	python3 scheduling/export.py build
 
 LIMIT ?= 10000000
 RUNS ?= 5

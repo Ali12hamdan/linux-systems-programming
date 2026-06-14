@@ -1,5 +1,6 @@
 import select
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,13 @@ DATA = ROOT / "scheduling/data.txt"
 
 
 class Scheduling(unittest.TestCase):
+    def test_published_timeline_matches_scheduler(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run([sys.executable, DATA.parent / "export.py", tmp],
+                           check=True, timeout=10)
+            for name in ("schedule.svg", "timeline.html"):
+                self.assertEqual((Path(tmp) / name).read_bytes(), (DATA.parent / name).read_bytes())
+
     def test_metrics(self):
         for args, means in [
             (["fcfs", DATA], "12.29 waiting=8.00 response=8.00"),

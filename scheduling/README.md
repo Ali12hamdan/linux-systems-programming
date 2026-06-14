@@ -18,6 +18,16 @@ On this workload, shortest job first reduces mean waiting time but leaves P3 wai
 
 Turnaround measures arrival to completion. Waiting subtracts the burst from turnaround. Response measures arrival to first dispatch.
 
+## Explore the timeline
+
+![CPU slices by job for first come, shortest job and round robin](schedule.svg)
+
+Open [timeline.html](timeline.html) locally in a browser. The file works offline. Press **Play** to advance one tick at a time, drag the time slider to inspect a dispatch or select a job in the table to highlight all its slices. The round-robin quantum ranges from one to eight ticks, the longest burst in this workload.
+
+Try selecting P3 and changing the quantum from two to eight. At eight ticks, every job can finish in its first slice and the round-robin order matches first come, first served.
+
+The [exporter](export.py) runs the C scheduler for every displayed policy and time slice. The browser only replays those results. Run `make timeline` to regenerate `build/timeline.html` and `build/schedule.svg`.
+
 ## Watch the workers
 
 ```sh
