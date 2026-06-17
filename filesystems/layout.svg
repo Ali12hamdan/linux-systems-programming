@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="350" viewBox="0 0 960 350" role="img" aria-labelledby="title description">
+  <title id="title">TinyFS after running commands.txt</title>
+  <desc id="description">One 1 KiB superblock holds a 128-byte allocation map and 16 inodes. The notes inode maps logical blocks zero and one to physical blocks one and two. Blocks three through 127 are free.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; font-size: 17px; fill: #f3f7ff }
+    .heading { font-size: 23px; font-weight: bold }
+    .muted { fill: #bdcada }
+    .code { font-family: monospace; font-size: 16px }
+    .teal { fill: #57dcbe }
+    .blue { fill: #a5b4ff }
+  </style>
+  <rect width="960" height="350" rx="14" fill="#101c2c"/>
+  <text x="32" y="46" class="heading">Block 0 · superblock</text>
+  <text x="540" y="46" class="heading">Blocks 1–127 · file data</text>
+  <rect x="32" y="68" width="386" height="49" rx="7" fill="#21344c"/>
+  <text x="48" y="99">Allocation map</text>
+  <text x="401" y="99" text-anchor="end" class="muted">128 bytes</text>
+  <rect x="32" y="126" width="386" height="185" rx="7" fill="#21344c"/>
+  <text x="48" y="158">16 inodes × 56 bytes</text>
+  <text x="401" y="158" text-anchor="end" class="muted">896 bytes</text>
+  <path d="M48 174H402" stroke="#435770"/>
+  <text x="48" y="205" class="code">notes</text>
+  <text x="48" y="230" class="muted">2 blocks</text>
+  <text x="401" y="214" text-anchor="end" class="code teal">blocks[0] = 1</text>
+  <text x="401" y="276" text-anchor="end" class="code blue">blocks[1] = 2</text>
+  <rect x="540" y="68" width="388" height="75" rx="7" fill="#153e42"/>
+  <text x="557" y="97" class="teal">Block 1</text>
+  <text x="557" y="124" class="code">hello from block zero</text>
+  <rect x="540" y="152" width="388" height="75" rx="7" fill="#292f57"/>
+  <text x="557" y="181" class="blue">Block 2</text>
+  <text x="557" y="208" class="code">still here after restart</text>
+  <rect x="540" y="236" width="388" height="75" rx="7" fill="#21344c"/>
+  <text x="557" y="266">Blocks 3–127</text>
+  <text x="557" y="293" class="muted">125 free blocks after deleting scratch</text>
+  <path d="M418 208H449Q457 208 457 200V114Q457 106 465 106H524" fill="none" stroke="#57dcbe" stroke-width="2.5"/>
+  <path d="M524 100L534 106L524 112Z" fill="#57dcbe"/>
+  <path d="M418 270H485Q493 270 493 262V198Q493 190 501 190H524" fill="none" stroke="#a5b4ff" stroke-width="2.5"/>
+  <path d="M524 184L534 190L524 196Z" fill="#a5b4ff"/>
+</svg>

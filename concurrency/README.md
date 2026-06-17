@@ -18,6 +18,19 @@ printf 'alpha\nbeta\n' | concurrency/broadcast.sh 3
 
 [Static partitioning](primes_static.c) divides the range into disjoint intervals and sums private counts. The [mutex version](primes_mutex.c) claims one candidate at a time under a lock, tests it outside the lock and locks again to record a prime.
 
+```mermaid
+flowchart TB
+    A["Candidates from 0 to N − 1"] --> S["Static intervals"]
+    A --> M["Mutex-protected counter"]
+    S --> B["Count a private interval"]
+    B --> C["Join workers and sum counts"]
+    M --> D["Claim one candidate under lock"]
+    D --> E["Test outside the lock"]
+    E --> F["If prime, increment under lock"]
+    F -->|More work| D
+    F -->|Done| G["Join workers and read total"]
+```
+
 ![Median time and range for static versus mutex work sharing at five thread counts](results/prime-times.svg)
 
 | Threads | Static median (s) | Mutex median (s) |

@@ -16,12 +16,9 @@ notes[1] = still here after restart
 
 [The simulator](tinyfs.c) stores a flat directory of up to 16 files. Each fixed-size file has at most eight direct pointers. A logical block number is zero-based within its file. The physical block it refers to is always between 1 and 127.
 
-```text
-Block 0 (1,024 bytes)                            Blocks 1–127
-┌─────────────────────┬────────────────────────┬─────────────────────┐
-│ 128 allocation bytes│ 16 × 56-byte inodes    │ 127 × 1 KiB of data │
-└─────────────────────┴────────────────────────┴─────────────────────┘
-```
+![TinyFS metadata and direct block pointers after the example batch](layout.svg)
+
+The two `notes` blocks are numbered 0 and 1 within the file. The inode maps them to **physical blocks 1 and 2**. Deleting `scratch` frees physical block 3 for reuse. The allocation map still reserves block 0 for metadata.
 
 | Command | Effect |
 |---|---|

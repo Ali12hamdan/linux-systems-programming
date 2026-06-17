@@ -17,15 +17,20 @@ The first two numbers set virtual pages and physical frames. `R0` reads page zer
 ```mermaid
 sequenceDiagram
     participant M as MMU (child)
+    participant T as Shared page table
     participant P as Pager (parent)
     participant D as Simulated disk
-    M->>P: SIGUSR1 with requested page in shared table
+    M->>T: Record the missing page
+    M->>P: SIGUSR1
+    P->>T: Read request and select a frame
     opt No free frame and victim dirty
         P->>D: Write victim back
     end
     D->>P: Load requested page
-    P->>M: SIGUSR2 after frame assignment
-    M->>M: Mark writes dirty and update counters
+    P->>T: Invalidate victim and assign frame
+    P->>M: SIGUSR2
+    M->>T: Read the new mapping
+    M->>T: Mark writes dirty and update counters
 ```
 
 The [pager](pager.c) creates a temporary file and maps the [page table](../include/paging.h) before forking the [MMU](mmu.c). Both processes block the request and reply signals before starting. An early reply stays pending until the MMU waits for it. Hits require no signal. The pager reaps its child and reports disk reads and dirty evictions. See [replacement policies](../page-replacement/) to compare the same trace.

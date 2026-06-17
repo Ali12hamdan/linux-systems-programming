@@ -36,6 +36,18 @@ The [exporter](export.py) runs the C scheduler for every displayed policy and ti
 
 By default the model advances without sleeping. With `--tick-ms` each active tick takes the chosen number of milliseconds. Idle gaps still advance instantly. Each job gets a [child process](worker.c) that counts triangular numbers. The scheduler suspends and resumes the same PID across slices, then terminates and reaps it. Counts vary with the CPU and starting value. Scheduling metrics depend only on the workload and policy.
 
+```mermaid
+stateDiagram-v2
+    [*] --> Ready : arrival
+    Ready --> Running : dispatch and SIGCONT
+    Running --> Stopped : quantum expires with work left
+    Stopped --> Ready : SIGSTOP confirmed by waitpid
+    Running --> Finished : burst exhausted
+    Finished --> [*] : SIGTERM and waitpid
+```
+
+On first dispatch, the worker stops itself after `exec`. The parent waits for that acknowledgment before sending `SIGCONT`. With round robin it waits for the current worker to stop before starting the next one.
+
 ## Control an agent from another terminal
 
 Run `./build/agent build/agent.pid scheduling/text.txt` in one terminal and `./build/controller build/agent.pid` in another. The [agent](agent.c) prints the file at startup. The [controller](controller.c) accepts `read` to reload it, `stop` and `continue` to suspend and resume, and `exit` to shut down both processes. Ctrl+C in the controller also requests shutdown. The local PID file is locked while the agent is running.
