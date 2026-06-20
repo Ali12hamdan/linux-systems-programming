@@ -67,7 +67,7 @@ static const char *create(const char *name, unsigned size) {
             disk[0].super.allocated[b] = 1;
             memset(disk[b].data, 0, BLOCK_BYTES);
         }
-        printf("Created %s (%u blocks)\n", name, size);
+        printf("Created %s (%u %s)\n", name, size, size == 1 ? "block" : "blocks");
         return NULL;
     }
     return "no free inode";
@@ -84,7 +84,10 @@ static void delete_file(Inode *node) {
 static void list(void) {
     for (int i = 0; i < FILES; ++i) {
         const Inode *node = &disk[0].super.inodes[i];
-        if (node->used) printf("%.*s %u blocks\n", NAME_BYTES, node->name, node->size);
+        if (node->used) {
+            printf("%.*s %u %s\n", NAME_BYTES, node->name, node->size,
+                   node->size == 1 ? "block" : "blocks");
+        }
     }
 }
 

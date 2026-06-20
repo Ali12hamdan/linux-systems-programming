@@ -13,7 +13,9 @@ class TinyFS(unittest.TestCase):
 
     def test_restart(self):
         commands = (ROOT / "filesystems/commands.txt").read_text()
-        run("tinyfs", stdin=f"{self.image}\n{commands}")
+        out = run("tinyfs", stdin=f"{self.image}\n{commands}")
+        self.assertIn("Created scratch (1 block)", out)
+        self.assertIn("scratch 1 block\n", out)
         self.assertEqual(self.image.stat().st_size, 128 * 1024)
         self.assertEqual(run("tinyfs", self.image, stdin="L\nR notes 1\n"),
                          "notes 2 blocks\nnotes[1] = still here after restart\n")
