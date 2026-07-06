@@ -14,7 +14,7 @@ VPATH := $(sort $(dir $(wildcard */*.c)))
 BINS = $(addprefix build/,$(PROGRAMS))
 PAGING = build/pager.o build/mmu.o build/replacement.o build/tlb.o
 
-.PHONY: all clean demo test benchmark timeline $(PROGRAMS)
+.PHONY: all clean demo demo-gif test benchmark timeline $(PROGRAMS)
 all: $(BINS)
 
 $(PROGRAMS): %: build/%
@@ -37,6 +37,10 @@ build:
 
 demo: all
 	@./scripts/demo.sh
+
+demo-gif: all
+	python3 scripts/record_demo.py
+	agg --theme github-dark --font-family "DejaVu Sans Mono" --font-size 22 --line-height 1.3 --last-frame-duration 3.4 build/demo.cast build/demo.gif
 
 timeline: build/scheduler
 	python3 scheduling/export.py build
