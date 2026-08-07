@@ -1,5 +1,11 @@
 # Linux systems programming
 
+[![Linux checks](https://github.com/Ali12hamdan/linux-systems-programming/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ali12hamdan/linux-systems-programming/actions/workflows/ci.yml)
+![C17](https://img.shields.io/badge/C-17-306998?logo=c&logoColor=white)
+![Bash](https://img.shields.io/badge/GNU-Bash-197560?logo=gnubash&logoColor=white)
+![Linux](https://img.shields.io/badge/Linux-POSIX-465574?logo=linux&logoColor=white)
+[![MIT license](https://img.shields.io/badge/license-MIT-7254a3)](LICENSE)
+
 A single-CPU scheduler, a two-process virtual memory simulator and a persistent 128 KiB filesystem anchor this collection of C and Bash programs. Smaller examples isolate the mechanisms they use, from `fork` and signals to shared mappings and inode tables.
 
 ## Run the examples
